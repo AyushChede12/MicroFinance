@@ -30,6 +30,9 @@ public class CustomerShareholdingService {
 	@Autowired
 	TransferShareRepo transfershareRepo;
 
+	@Autowired
+	private CustomerBalanceService customerBalanceService;
+
 //Transfer Share - Oshin Dongre (12-06-2025)----------------------------------------------------------------------------------------	
 	
 //	Oshin Dongre - Transfer Share(12-06-2025)	 
@@ -53,9 +56,20 @@ public class CustomerShareholdingService {
 	}
 
 	// Save Transfer Share
-	public TransferShare saveAllTransferShare(TransferShare transfer) {	
-		return  transfershareRepo.save(transfer);
-		
+	public TransferShare saveAllTransferShare(TransferShare transfer) {
+		TransferShare saved = transfershareRepo.save(transfer);
+		try {
+			if (saved != null && saved.getModeOfPayment() != null && saved.getModeOfPayment().toUpperCase().contains("SAVING")) {
+				double amt = 0.0;
+				if (saved.getAmountTransferred() != null && !saved.getAmountTransferred().trim().isEmpty()) {
+					amt = Double.parseDouble(saved.getAmountTransferred().trim());
+				}
+				if (amt > 0 && saved.getFindByCode() != null && !saved.getFindByCode().trim().isEmpty() && customerBalanceService != null) {
+					customerBalanceService.updateBalance(saved.getFindByCode().trim(), 0.0, amt, "SHARE TRANSFER PAYMENT");
+				}
+			}
+		} catch (Exception ignored) {}
+		return saved;
 	}
 
 	//All Data Show in Table

@@ -13,11 +13,40 @@ function resolveApiUrl(url) {
 	return (ctx ? ctx : "") + "/" + cleanUrl;
 }
 
+function calculateCustomerBalance() {
+	const openingBal = parseFloat($('#openingBalance').val()) || 0;
+	const memberFees = parseFloat($('#memberFees').val()) || 0;
+	const buildingFund = parseFloat($('#buildingFund').val()) || 0;
+	const adminCharge = parseFloat($('#adminCharge').val()) || 0;
+	const documentCharge = parseFloat($('#documentCharge').val()) || 0;
+	const entryFee = parseFloat($('#entryFee').val()) || 0;
+	const otherCharge = parseFloat($('#otherCharge').val()) || 0;
+	const totalBalance = openingBal + memberFees + buildingFund + adminCharge + documentCharge + entryFee + otherCharge;
+	$('#customerbalance').val(totalBalance.toFixed(2));
+	return totalBalance;
+}
+
 $(document).ready(function () {
 	$("#guardianDetails").hide();
 	$("#guardianAccountNo").hide();
 	loadCustomerTable();
+	calculateCustomerBalance();
+	$('#openingBalance, #memberFees, #buildingFund, #adminCharge, #documentCharge, #entryFee, #otherCharge')
+		.on('input change', calculateCustomerBalance);
 	const saveMsg = "CUSTOMER REGISTRATION COMPLETED SUCCESSFULLY!";
+
+	// Auto-populate Member Code if empty
+	if (!$('#memberCode').val()) {
+		$.ajax({
+			url: resolveApiUrl('api/customermanagement/getNextCustomerDetails'),
+			type: 'GET',
+			success: function (res) {
+				if (res && res.data && res.data.memberCode) {
+					$('#memberCode').val(res.data.memberCode);
+				}
+			}
+		});
+	}
 
 	// Hide Aadhar field initially
 	$("#aadharNo").closest(".col-lg-3").hide();
@@ -265,7 +294,8 @@ $(document).ready(function () {
 		const customerName = [firstName, middleName, lastName].filter(Boolean).join(" ");
 
 		const customerDataObj = {
-			memberCode: $('#memberCode').val() || '',
+			memberCode: ($('#memberCode').val() || '').trim().toUpperCase(),
+			accountNumber: ($('#accountNumber').val() || '').trim().toUpperCase(),
 			authenticateFor: $('#authenticateFor').val() || '',
 			signupDate: $('#signupDate').val() || '',
 			major: $('#major').val() || '',
@@ -304,6 +334,9 @@ $(document).ready(function () {
 			lightBill: ($('#lightBill').val() || '').toUpperCase(),
 			taxBill: ($('#taxBill').val() || '').toUpperCase(),
 			accountType: $('#accountType').val() || '',
+			accountCode: ($('#accountCode').val() || '107').trim(),
+			openingBalance: parseFloat($('#openingBalance').val()) || 0.0,
+			customerbalance: calculateCustomerBalance(),
 			nomineeName: ($('#nomineeName').val() || '').toUpperCase(),
 			nomineeRelationToApplicant: ($('#nomineeRelationToApplicant').val() || '').toUpperCase(),
 			nomineeAge: $('#nomineeAge').val() || '',
@@ -318,6 +351,10 @@ $(document).ready(function () {
 			adminCharge: $('#adminCharge').val() || '',
 			documentCharge: $('#documentCharge').val() || '',
 			entryFee: $('#entryFee').val() || '',
+			chequeNo: ($('#chequeNo').val() || '').toUpperCase(),
+			chequeDate: $('#chequeDate').val() || '',
+			depositAcNo: ($('#depositAccount').val() || '').toUpperCase(),
+			referenceNo: ($('#referenceNo').val() || '').toUpperCase(),
 			paymentBy: ($('#paymentBy').val() || '').toUpperCase(),
 			remarks: ($('#remarks').val() || '').toUpperCase(),
 			otherCharge: $('#otherCharge').val() || '',
@@ -371,9 +408,10 @@ $(document).ready(function () {
 
 			success: function (response) {
 				if (response && (response.data || response.status === "CREATED" || response.status === "OK")) {
-					const customerData = response.data || {};
+					const customerData = (response && response.data) ? response.data : {};
 					const customerId = customerData.id;
-					const memberCodeVal = (customerData.memberCode || $('#memberCode').val() || '').toUpperCase();
+					const memberCodeVal = String(customerData.memberCode || $('#memberCode').val() || '').trim().toUpperCase();
+					const accountNumberVal = String(customerData.accountNumber || '').trim().toUpperCase();
 
 					const finishRegistration = function () {
 						uploadExtraImages(customerId, function (hasFailed) {
@@ -384,7 +422,7 @@ $(document).ready(function () {
 								title: "REGISTRATION SUCCESSFUL",
 								html:
 									"CUSTOMER REGISTRATION COMPLETED SUCCESSFULLY!<br><br>" +
-									"<b>MEMBER CODE: " + memberCodeVal + "</b>" +
+									"<b>ACCOUNT NUMBER: " + accountNumberVal + "</b>" +
 									extraMsg +
 									"<br><br>THANK YOU FOR REGISTERING WITH US.",
 								confirmButtonText: "OK"
@@ -394,56 +432,9 @@ $(document).ready(function () {
 						});
 					};
 
-					// =====================================================
-					// ACCOUNT TRANSACTION (CASH/FEES)
-					// =====================================================
-					const paymentBy = ($('#paymentBy').val() || '').toString().trim().toUpperCase();
-					const memberFees = parseFloat($('#memberFees').val()) || 0;
-					const buildingFund = parseFloat($('#buildingFund').val()) || 0;
-					const adminCharge = parseFloat($('#adminCharge').val()) || 0;
-					const documentCharge = parseFloat($('#documentCharge').val()) || 0;
-					const entryFee = parseFloat($('#entryFee').val()) || 0;
-					const otherCharge = parseFloat($('#otherCharge').val()) || 0;
-					const totalFee = memberFees + buildingFund + adminCharge + documentCharge + entryFee + otherCharge;
-
-					if (totalFee > 0 && paymentBy) {
-						const firstName = $('#firstName').val() || '';
-						const middleName = $('#middleName').val() || '';
-						const lastName = $('#lastName').val() || '';
-						const customerName = [firstName, middleName, lastName].filter(Boolean).join(" ");
-						const transactionType = (paymentBy === "CASH") ? "CUSTOMER_FEES_CASH" : "TRANSFER";
-
-						const accountTransactionData = {
-							branchName: $('#branchName').val() || '',
-							paymentBy: paymentBy,
-							accountCode: accountCode || '107',
-							customerName: customerName,
-							accountNumber: (memberCodeVal || String(customerId)),
-							transactionDate: $('#signupDate').val() || new Date().toISOString().split('T')[0],
-							narration: "CUSTOMER REGISTRATION FEES - " + (memberCodeVal || customerId),
-							credit: totalFee,
-							debit: 0,
-							transactionType: transactionType,
-							referenceNo: memberCodeVal || '',
-							status: "SUCCESS",
-							loanId: null,
-							policyId: null,
-							createdBy: "ADMIN"
-						};
-
-						$.ajax({
-							type: 'POST',
-							url: resolveApiUrl('accountManagement/saveAccountTransaction'),
-							contentType: 'application/json',
-							data: JSON.stringify(accountTransactionData),
-							dataType: 'json',
-							complete: function () {
-								finishRegistration();
-							}
-						});
-					} else {
-						finishRegistration();
-					}
+					// AccountTransaction, CreateSavingsAccount, OpeningBalance and CustomerBalance
+					// are persisted atomically on the backend during saveOrUpdateCustomer.
+					finishRegistration();
 
 				} else {
 					$saveBtn.prop('disabled', false).html(originalBtnText);
@@ -499,7 +490,7 @@ $(document).ready(function () {
 
 			// --- Fees & Payment Details ---
 			"memberFees", "buildingFund", "adminCharge", "documentCharge", "otherCharge",
-			"entryFee", "chequeNo", "chequeDate", "depositAcNo", "referenceNo", "remarks", "paymentBy",
+			"entryFee", "chequeNo", "chequeDate", "depositAcNo", "referenceNo", "remarks", "paymentBy", "customerbalance",
 
 			// --- Optional Filters / Flags ---
 			"fDate", "tDate", "isVerified", "isApproved"
@@ -1567,6 +1558,7 @@ function calcOpeningFees() {
 
 	document.getElementById("totalFee").innerText = total;
 	document.getElementById("memberFees").value = total;
+	calculateCustomerBalance();
 }
 
 function previewImage(id) {

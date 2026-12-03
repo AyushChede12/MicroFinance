@@ -119,6 +119,9 @@ public class LoanManagementService implements org.springframework.beans.factory.
 	@Autowired
 	private com.microfinance.repository.ActivityLogRepository activityLogRepository;
 
+	@Autowired
+	private CustomerBalanceService customerBalanceService;
+
 	// Service fo saving and updating the loan scheme data
 	public LoanSchemCatalog saveLoanManagmentData(LoanSchemCatalog loan) {
 		if (loan.getId() != null && loan.getId() <= 0) {
@@ -891,6 +894,11 @@ public class LoanManagementService implements org.springframework.beans.factory.
 			double updatedBalance = currentBalance + netDisbursedAmt;
 			savingAcc.setBalance(String.format(java.util.Locale.US, "%.2f", updatedBalance));
 			savingAccountRepo.save(savingAcc);
+			try {
+				if (customerBalanceService != null) {
+					customerBalanceService.setBalance(savingAcc.getAccountNumber(), updatedBalance, "LOAN DISBURSEMENT - " + loanId);
+				}
+			} catch (Exception ignored) {}
 
 			// Proactively record Loan Disbursement activity (idempotent - avoid duplicate)
 			try {
@@ -1716,11 +1724,20 @@ public class LoanManagementService implements org.springframework.beans.factory.
 			if (accList != null && !accList.isEmpty()) {
 				CreateSavingsAccount sa = accList.get(0);
 				dto.setSavingsAccountNumber(sa.getAccountNumber());
+				double bal = 0.0;
 				try {
-					dto.setSavingsAccountBalance(Double.parseDouble(sa.getBalance()));
+					if (sa.getBalance() != null && !sa.getBalance().trim().isEmpty()) {
+						bal = Double.parseDouble(sa.getBalance().trim());
+					}
 				} catch (Exception ignored) {
-					dto.setSavingsAccountBalance(0.0);
 				}
+				if (bal <= 0.0 && customerBalanceService != null) {
+					Double custBal = customerBalanceService.getCustomerBalance(sa.getAccountNumber());
+					if (custBal != null && custBal > 0.0) {
+						bal = custBal;
+					}
+				}
+				dto.setSavingsAccountBalance(bal);
 			}
 		}
 
@@ -1866,6 +1883,11 @@ public class LoanManagementService implements org.springframework.beans.factory.
 			double newBal = curBal - submittedPayment;
 			savingAcc.setBalance(String.format(Locale.US, "%.2f", newBal));
 			createSavingRepo.save(savingAcc);
+			try {
+				if (customerBalanceService != null) {
+					customerBalanceService.setBalance(savingAcc.getAccountNumber(), newBal, "LOAN REPAYMENT - " + loanId);
+				}
+			} catch (Exception ignored) {}
 
 			savingsAccountNo = savingAcc.getAccountNumber();
 			paymentDetails.setAccountNo(savingsAccountNo);
@@ -2075,6 +2097,11 @@ public class LoanManagementService implements org.springframework.beans.factory.
 			double newBal = curBal - totalPayable;
 			savingAcc.setBalance(String.format(java.util.Locale.US, "%.2f", newBal));
 			createSavingRepo.save(savingAcc);
+			try {
+				if (customerBalanceService != null) {
+					customerBalanceService.setBalance(savingAcc.getAccountNumber(), newBal, "LOAN SETTLEMENT / EMI - " + loanId);
+				}
+			} catch (Exception ignored) {}
 
 			// Record withdrawal in SavingAccountActivity
 			try {

@@ -194,6 +194,9 @@ $('#selectByCustomer').on('change', function () {
 				].filter(Boolean).join(" ").trim() || customer.customerName || "";
 
 				$('#enterCustomerName').val(fullName.toUpperCase());
+				if (customer.accountNumber) {
+					$('#accountNumber').val(customer.accountNumber.toUpperCase());
+				}
 				$('#dateOfBirth').val(customer.dob || "");
 				$('#familyDetails').val((customer.guardianName || "").toUpperCase());
 				$('#contactNumber').val(customer.contactNo || "");
@@ -276,6 +279,9 @@ $('#selectByCustomer').on('change', function () {
 });
 
 function clearCustomerFields() {
+	if (!$('#id').val()) {
+		$('#accountNumber').val('');
+	}
 	$('#enterCustomerName').val('');
 	$('#dateOfBirth').val('');
 	$('#familyDetails').val('');

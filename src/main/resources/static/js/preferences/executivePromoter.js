@@ -3,7 +3,7 @@ function photoUpload() {
 	const file = document.getElementById("photo").files[0];
 	if (file && file.type.startsWith("image/")) {
 		const reader = new FileReader();
-		reader.onload = function(e) {
+		reader.onload = function (e) {
 			photoSizeEdit(e);
 			$("#photoHidden").val("");
 		};
@@ -19,7 +19,7 @@ function signatureUpload() {
 	const file = document.getElementById("signature").files[0];
 	if (file && file.type.startsWith("image/")) {
 		const reader = new FileReader();
-		reader.onload = function(e) {
+		reader.onload = function (e) {
 			signatureSizeEdit(e);
 			$("#signatureHidden").val("");
 		};
@@ -33,7 +33,7 @@ function aadharUpload() {
 	const file = document.getElementById("aadharCard").files[0];
 	if (file && file.type.startsWith("image/")) {
 		const reader = new FileReader();
-		reader.onload = function(e) {
+		reader.onload = function (e) {
 			aadharSizeEdit(e);
 			$("#aadharHidden").val("");
 		};
@@ -47,7 +47,7 @@ function panUpload() {
 	const file = document.getElementById("panCard").files[0];
 	if (file && file.type.startsWith("image/")) {
 		const reader = new FileReader();
-		reader.onload = function(e) {
+		reader.onload = function (e) {
 			panSizeEdit(e);
 			$("#panHidden").val("");
 		};
@@ -61,7 +61,7 @@ function chequeUpload() {
 	const file = document.getElementById("cheque").files[0];
 	if (file && file.type.startsWith("image/")) {
 		const reader = new FileReader();
-		reader.onload = function(e) {
+		reader.onload = function (e) {
 			chequeSizeEdit(e);
 			$("#chequeHidden").val("");
 		};
@@ -71,23 +71,23 @@ function chequeUpload() {
 	}
 }
 
-$(document).ready(function() {
+$(document).ready(function () {
 
 	$(".datatable").hide();
 	$("#updateBtn").hide();
 
+	// Fetch all states
 	$.ajax({
 		url: 'api/preference/getAllStates',
 		method: "GET",
-		success: function(response) {
+		success: function (response) {
 			if (response && response.data && Array.isArray(response.data)) {
-				console.log("Fetched states:", response.data);
-				response.data.forEach(function(state) {
+				response.data.forEach(function (state) {
 					$('#state').append(
 						$('<option>', {
-							value: state.stateName,  // What will be saved to DB
-							text: (state.stateName).toUpperCase(),   // What user sees
-							'data-id': state.stateId // Optional: internal use
+							value: state.stateName,
+							text: (state.stateName).toUpperCase(),
+							'data-id': state.stateId
 						})
 					);
 				});
@@ -95,24 +95,73 @@ $(document).ready(function() {
 				console.warn("No state data available.");
 			}
 		},
-		error: function(err) {
+		error: function (err) {
 			console.error("Error fetching states:", err);
 		}
 	});
 
-	$('#state').on('change', function() {
-		const selectedStateId = $(this).find(':selected').data('id'); // ✅ Get ID from selected option
+	// Fetch all branches
+	$.ajax({
+		url: 'api/preference/getAllBranchModule',
+		method: 'GET',
+		success: function (response) {
+			const $branch = $('#branchName');
+			$branch.find('option:not(:first)').remove();
+			const list = Array.isArray(response?.data) ? response.data : [];
+			const seen = new Set();
+			list.forEach(function (branch) {
+				const name = (branch.branchName || '').trim();
+				if (name && !seen.has(name.toUpperCase())) {
+					seen.add(name.toUpperCase());
+					$branch.append($('<option>', {
+						value: name.toUpperCase(),
+						text: name.toUpperCase()
+					}));
+				}
+			});
+		},
+		error: function (err) {
+			console.error("Error fetching branches:", err);
+		}
+	});
+
+	// Fetch all relations
+	$.ajax({
+		url: 'api/preference/getAllRelativeModule',
+		method: 'GET',
+		success: function (response) {
+			const $rel = $('#relationToApplicant');
+			$rel.find('option:not(:first)').remove();
+			const list = Array.isArray(response?.data) ? response.data : [];
+			const seen = new Set();
+			list.forEach(function (rel) {
+				const relation = (rel.relation || '').trim();
+				if (relation && !seen.has(relation.toUpperCase())) {
+					seen.add(relation.toUpperCase());
+					$rel.append($('<option>', {
+						value: relation.toUpperCase(),
+						text: relation.toUpperCase()
+					}));
+				}
+			});
+		},
+		error: function (err) {
+			console.error("Error fetching relations:", err);
+		}
+	});
+
+	$('#state').on('change', function () {
+		const selectedStateId = $(this).find(':selected').data('id');
 		$('#district').empty().append('<option value="">SELECT DISTRICT</option>');
 
 		if (selectedStateId) {
 			$.ajax({
 				url: 'api/preference/getAllDistrictsByStateId',
 				method: 'GET',
-				data: { stateId: selectedStateId },  // ✅ Now correct ID passed
-				success: function(response) {
-					console.log("Fetched districts:", response);
-					const districts = response.allDistricts;
-					districts.forEach(function(district) {
+				data: { stateId: selectedStateId },
+				success: function (response) {
+					const districts = response.allDistricts || [];
+					districts.forEach(function (district) {
 						$('#district').append(
 							$('<option>', {
 								value: district.districtName,
@@ -121,7 +170,7 @@ $(document).ready(function() {
 						);
 					});
 				},
-				error: function(err) {
+				error: function (err) {
 					console.error("Error fetching districts:", err);
 				}
 			});
@@ -129,41 +178,57 @@ $(document).ready(function() {
 	});
 
 	//Save Code - Ayush
-	$('#saveBtn').click(function(event) {
+	$('#saveBtn').click(function (event) {
 		event.preventDefault();
 		convertFormToUpperCase();
 
 		// Clear previous error labels
 		$('#chkexetype, #chkbranchname, #chkfullname, #chkdateofbirth, #chkpromoterno, #chkappointmentdate, #chkrelationname, #chkrelationtoapplicant, #chkaddress, #chkdistrict, #chkstate, #chkpincode, #chkaadharno, #chkpanno, #chkcontactno, #chkemailid, #chkphoto, #chksignature, #chkaadhar, #chkpan, #chkcheque, #chkbankname, #chkifsccode, #chkmicrcode, #chkaccountno').text('');
 
-		// Collect form values
-		var type = $('#type').val().trim();
-		var branchName = $('#branchName').val().trim();
-		var fullName = $('#fullName').val().trim();
-		var dateOfBirth = $('#dateOfBirth').val().trim();
-		var promoterNo = $('#promoterNo').val().trim();
-		var appointmentDate = $('#appointmentDate').val().trim();
-		var relationName = $('#relationName').val().trim();
-		var relationToApplicant = $('#relationToApplicant').val().trim();
-		var address = $('#address').val().trim();
-		var district = $('#district').val().trim();
-		var state = $('#state').val().trim();
-		var pinCode = $('#pinCode').val().trim();
-		var aadharNo = $('#aadharNo').val().trim();
-		var panNo = $('#panNo').val().trim();
-		var contactNo = $('#contactNo').val().trim();
-		var emailId = $('#emailId').val().trim();
-		var bankName = $('#bankName').val().trim();
-		var ifscCode = $('#ifscCode').val().trim();
-		var micrCode = $('#micrCode').val().trim();
-		var accountNo = $('#accountNo').val().trim();
+		// Collect form values safely
+		var type = ($('#type').val() || '').trim();
+		var branchName = ($('#branchName').val() || '').trim();
+		var fullName = ($('#fullName').val() || '').trim();
+		var dateOfBirth = ($('#dateOfBirth').val() || '').trim();
+		var promoterNo = ($('#promoterNo').val() || '').trim();
+		var appointmentDate = ($('#appointmentDate').val() || '').trim();
+		var relationName = ($('#relationName').val() || '').trim();
+		var relationToApplicant = ($('#relationToApplicant').val() || '').trim();
+		var address = ($('#address').val() || '').trim();
+		var district = ($('#district').val() || '').trim();
+		var state = ($('#state').val() || '').trim();
+		var pinCode = ($('#pinCode').val() || '').trim();
+		var aadharNo = ($('#aadharNo').val() || '').trim();
+		var panNo = ($('#panNo').val() || '').trim();
+		var contactNo = ($('#contactNo').val() || '').trim();
+		var emailId = ($('#emailId').val() || '').trim();
+		var baseValue = ($('#baseValue').val() || '').trim();
+		var shareCount = ($('#shareCount').val() || '').trim();
+		var shareAmount = ($('#shareAmount').val() || '').trim();
+
+		var bankName = ($('#bankName').val() || '').trim();
+		var ifscCode = ($('#ifscCode').val() || '').trim();
+		var micrCode = ($('#micrCode').val() || '').trim();
+		var accountNo = ($('#accountNo').val() || '').trim();
 
 		// File inputs
-		const photo = $('#photo')[0].files[0];
-		const signature = $('#signature')[0].files[0];
-		const aadharCard = $('#aadharCard')[0].files[0];
-		const panCard = $('#panCard')[0].files[0];
-		const cheque = $('#cheque')[0].files[0];
+		const photoInput = $('#photo')[0];
+		const signatureInput = $('#signature')[0];
+		const aadharCardInput = $('#aadharCard')[0];
+		const panCardInput = $('#panCard')[0];
+		const chequeInput = $('#cheque')[0];
+
+		const photo = photoInput && photoInput.files ? photoInput.files[0] : null;
+		const signature = signatureInput && signatureInput.files ? signatureInput.files[0] : null;
+		const aadharCard = aadharCardInput && aadharCardInput.files ? aadharCardInput.files[0] : null;
+		const panCard = panCardInput && panCardInput.files ? panCardInput.files[0] : null;
+		const cheque = chequeInput && chequeInput.files ? chequeInput.files[0] : null;
+
+		const photoHidden = ($('#photoHidden').val() || '').trim();
+		const signatureHidden = ($('#signatureHidden').val() || '').trim();
+		const aadharHidden = ($('#aadharHidden').val() || '').trim();
+		const panHidden = ($('#panHidden').val() || '').trim();
+		const chequeHidden = ($('#chequeHidden').val() || '').trim();
 
 		// Regex patterns
 		var pinPattern = /^[1-9][0-9]{5}$/;
@@ -175,12 +240,12 @@ $(document).ready(function() {
 
 		let isValid = true;
 
-		// Helper function to check image size (between 10KB and 500KB)
+		// Helper function to check image size (<= 5MB)
 		function validateImageSize(file, labelId, fieldName) {
 			if (file) {
-				let fileSizeKB = file.size / 1024; // Convert bytes to KB
-				if (fileSizeKB < 10 || fileSizeKB > 500) {
-					$('#' + labelId).text(`* ${fieldName.toUpperCase()} SIZE MUST BE IN KB`);
+				let fileSizeKB = file.size / 1024;
+				if (fileSizeKB > 5120) {
+					$('#' + labelId).text(`* ${fieldName.toUpperCase()} SIZE CANNOT EXCEED 5MB`);
 					isValid = false;
 				}
 			}
@@ -196,14 +261,14 @@ $(document).ready(function() {
 		if (relationName === '') { $('#chkrelationname').text('* THIS FIELD IS REQUIRED'); isValid = false; }
 		if (relationToApplicant === '') { $('#chkrelationtoapplicant').text('* THIS FIELD IS REQUIRED'); isValid = false; }
 		if (address === '') { $('#chkaddress').text('* THIS FIELD IS REQUIRED'); isValid = false; }
-		if (district === '') { $('#chkdistrict').text('* THIS FIELD IS REQUIRED'); isValid = false; }
 		if (state === '') { $('#chkstate').text('* THIS FIELD IS REQUIRED'); isValid = false; }
+		if (district === '') { $('#chkdistrict').text('* THIS FIELD IS REQUIRED'); isValid = false; }
 
 		if (pinCode === '') {
 			$('#chkpincode').text('* THIS FIELD IS REQUIRED');
 			isValid = false;
 		} else if (!pinPattern.test(pinCode)) {
-			alert("PLEASE ENTER A VALID 6-DIGIT PIN CODE (FIRST DIGIT CANNOT BE 0).");
+			$('#chkpincode').text('* ENTER A VALID 6-DIGIT PIN CODE');
 			isValid = false;
 		}
 
@@ -211,15 +276,15 @@ $(document).ready(function() {
 			$('#chkaadharno').text('* THIS FIELD IS REQUIRED');
 			isValid = false;
 		} else if (!aadharPattern.test(aadharNo)) {
-			alert("PLEASE ENTER A VALID 12-DIGIT AADHAR NUMBER.");
+			$('#chkaadharno').text('* ENTER A VALID 12-DIGIT AADHAR NUMBER');
 			isValid = false;
 		}
 
 		if (panNo === '') {
 			$('#chkpanno').text('* THIS FIELD IS REQUIRED');
 			isValid = false;
-		} else if (!panPattern.test(panNo)) {
-			alert("PLEASE ENTER A VALID PAN CARD NUMBER (E.G., ABCDE1234F).");
+		} else if (!panPattern.test(panNo.toUpperCase())) {
+			$('#chkpanno').text('* ENTER A VALID PAN (E.G. ABCDE1234F)');
 			isValid = false;
 		}
 
@@ -227,7 +292,7 @@ $(document).ready(function() {
 			$('#chkcontactno').text('* THIS FIELD IS REQUIRED');
 			isValid = false;
 		} else if (!contactPattern.test(contactNo)) {
-			alert("PLEASE ENTER A VALID 10-DIGIT MOBILE NUMBER.");
+			$('#chkcontactno').text('* ENTER A VALID 10-DIGIT MOBILE NUMBER');
 			isValid = false;
 		}
 
@@ -235,18 +300,18 @@ $(document).ready(function() {
 			$('#chkemailid').text('* THIS FIELD IS REQUIRED');
 			isValid = false;
 		} else if (!emailPattern.test(emailId)) {
-			alert('PLEASE ENTER A VALID EMAIL ADDRESS (E.G., EXAMPLE@DOMAIN.COM)');
+			$('#chkemailid').text('* ENTER A VALID EMAIL ADDRESS');
 			isValid = false;
 		}
 
-		// ===== Image required checks =====
-		if (!photo) { $('#chkphoto').text('* PHOTO IS REQUIRED'); isValid = false; }
-		if (!signature) { $('#chksignature').text('* SIGNATURE IS REQUIRED'); isValid = false; }
-		if (!aadharCard) { $('#chkaadhar').text('* AADHAR CARD IS REQUIRED'); isValid = false; }
-		if (!panCard) { $('#chkpan').text('* PAN CARD IS REQUIRED'); isValid = false; }
-		if (!cheque) { $('#chkcheque').text('* CHEQUE IS REQUIRED'); isValid = false; }
+		// ===== Image required checks (accept file or existing hidden preview) =====
+		if (!photo && !photoHidden) { $('#chkphoto').text('* PHOTO IS REQUIRED'); isValid = false; }
+		if (!signature && !signatureHidden) { $('#chksignature').text('* SIGNATURE IS REQUIRED'); isValid = false; }
+		if (!aadharCard && !aadharHidden) { $('#chkaadhar').text('* AADHAR CARD IS REQUIRED'); isValid = false; }
+		if (!panCard && !panHidden) { $('#chkpan').text('* PAN CARD IS REQUIRED'); isValid = false; }
+		if (!cheque && !chequeHidden) { $('#chkcheque').text('* CHEQUE IS REQUIRED'); isValid = false; }
 
-		// ===== Image size checks (10KB–500KB) =====
+		// ===== Image size checks =====
 		validateImageSize(photo, 'chkphoto', 'Photo');
 		validateImageSize(signature, 'chksignature', 'Signature');
 		validateImageSize(aadharCard, 'chkaadhar', 'Aadhar Card');
@@ -266,7 +331,15 @@ $(document).ready(function() {
 			isValid = false;
 		}
 
-		if (!isValid) return false; // ❌ Stop if any validation fails
+		if (!isValid) {
+			const firstError = $('small[id^="chk"]').filter(function() { return $(this).text().trim() !== ''; }).first();
+			if (firstError.length) {
+				$('html, body').animate({
+					scrollTop: firstError.offset().top - 120
+				}, 200);
+			}
+			return false;
+		}
 
 		// ===== Prepare FormData =====
 		const formData = new FormData();
@@ -283,9 +356,12 @@ $(document).ready(function() {
 		formData.append("state", state);
 		formData.append("pinCode", pinCode);
 		formData.append("aadharNo", aadharNo);
-		formData.append("panNo", panNo);
+		formData.append("panNo", panNo.toUpperCase());
 		formData.append("contactNo", contactNo);
 		formData.append("emailId", emailId);
+		formData.append("baseValue", baseValue);
+		formData.append("shareCount", shareCount);
+		formData.append("shareAmount", shareAmount);
 		formData.append("bankName", bankName);
 		formData.append("ifscCode", ifscCode);
 		formData.append("micrCode", micrCode);
@@ -302,6 +378,8 @@ $(document).ready(function() {
 			console.log(pair[0] + ':', pair[1]);
 		}
 
+		$("#saveBtn").prop("disabled", true).text("SAVING...");
+
 		// ===== AJAX Call =====
 		$.ajax({
 			type: 'POST',
@@ -309,17 +387,24 @@ $(document).ready(function() {
 			data: formData,
 			processData: false,
 			contentType: false,
-			success: function(response) {
-				if (response.status === 'OK') {
-					alert("EXECUTIVE FOUNDER SAVED SUCCESSFULLY");
+			success: function (response) {
+				$("#saveBtn").prop("disabled", false).text("SAVE");
+				if (response && (response.status === 'OK' || response.status === 'CREATED' || response.status === 'FOUND')) {
+					alert(response.message || "EXECUTIVE FOUNDER SAVED SUCCESSFULLY");
 					location.reload();
 				} else {
-					alert("FAILED TO SAVE EXECUTIVE/FOUNDER DATA.");
+					alert("FAILED TO SAVE EXECUTIVE/FOUNDER DATA: " + (response && response.message ? response.message : 'UNKNOWN ERROR'));
 				}
 			},
-			error: function(xhr) {
+			error: function (xhr) {
+				$("#saveBtn").prop("disabled", false).text("SAVE");
 				console.error("Error: ", xhr.responseText);
-				alert('AN ERROR OCCURRED WHILE SAVING THE DATA. PLEASE TRY AGAIN.');
+				let msg = "AN ERROR OCCURRED WHILE SAVING THE DATA. PLEASE TRY AGAIN.";
+				try {
+					const res = JSON.parse(xhr.responseText);
+					if (res && res.message) msg = res.message;
+				} catch(e) {}
+				alert(msg);
 			}
 		});
 	});
@@ -378,7 +463,7 @@ function deleteData(id) {
 			url: "api/preference/deleteExecutiveFounder",
 			type: "POST",
 			data: { id: id },
-			success: function(response) {
+			success: function (response) {
 				if (response.status == "OK") {
 					alert("EXECUTIVE DATA DELETED SUCCESSFULLY");
 					location.reload();
@@ -386,7 +471,7 @@ function deleteData(id) {
 					alert("DELETE FAILED: " + response.message);
 				}
 			},
-			error: function(xhr, status, error) {
+			error: function (xhr, status, error) {
 				alert("FAILED TO DELETE EXECUTIVE.");
 				console.error("Error:", error);
 			}
@@ -418,22 +503,49 @@ function viewData(id) {
 		url: "api/preference/fetchExecutiveFounderById",
 		type: "GET",
 		data: { id: id },
-		success: function(response) {
+		success: function (response) {
 			if (response.status == "FOUND") {
 				const branch = response.data;
 
 				$("#id").val(branch.id);
 				$("#type").val(branch.type);
-				$("#branchName").val(branch.branchName);
+
+				if (branch.branchName) {
+					if ($("#branchName option[value='" + branch.branchName.toUpperCase() + "']").length === 0) {
+						$("#branchName").append(new Option(branch.branchName.toUpperCase(), branch.branchName.toUpperCase()));
+					}
+					$("#branchName").val(branch.branchName.toUpperCase());
+				}
+
 				$("#fullName").val(branch.fullName);
 				$("#dateOfBirth").val(branch.dateOfBirth);
 				$("#promoterNo").val(branch.promoterNo);
 				$("#appointmentDate").val(branch.appointmentDate);
 				$("#relationName").val(branch.relationName);
-				$("#relationToApplicant").val(branch.relationToApplicant);
+
+				if (branch.relationToApplicant) {
+					if ($("#relationToApplicant option[value='" + branch.relationToApplicant.toUpperCase() + "']").length === 0) {
+						$("#relationToApplicant").append(new Option(branch.relationToApplicant.toUpperCase(), branch.relationToApplicant.toUpperCase()));
+					}
+					$("#relationToApplicant").val(branch.relationToApplicant.toUpperCase());
+				}
+
 				$("#address").val(branch.address);
-				$("#state").val(branch.state);
-				$("#district").val(branch.district);
+
+				if (branch.state) {
+					if ($("#state option[value='" + branch.state + "']").length === 0) {
+						$("#state").append(new Option(branch.state.toUpperCase(), branch.state));
+					}
+					$("#state").val(branch.state);
+				}
+
+				if (branch.district) {
+					if ($("#district option[value='" + branch.district + "']").length === 0) {
+						$("#district").append(new Option(branch.district.toUpperCase(), branch.district));
+					}
+					$("#district").val(branch.district);
+				}
+
 				$("#pinCode").val(branch.pinCode);
 				$("#aadharNo").val(branch.aadharNo);
 				$("#panNo").val(branch.panNo);
@@ -515,13 +627,13 @@ function viewData(id) {
 				alert("EXECUTIVE FOUNDER NOT FOUND: " + response.message);
 			}
 		},
-		error: function(xhr) {
+		error: function (xhr) {
 			alert("REQUEST FAILED: " + xhr.responseText);
 		}
 	});
 }
 
-$('#updateBtn').click(function(event) {
+$('#updateBtn').click(function (event) {
 	convertFormToUpperCase();
 
 	$('#chkexetype').text('');
@@ -550,27 +662,27 @@ $('#updateBtn').click(function(event) {
 	$('#chkmicrcode').text('');
 	$('#chkaccountno').text('');
 
-	var type = $('#type').val().trim();
-	var branchName = $('#branchName').val();
-	var fullName = $('#fullName').val().trim();
-	var dateOfBirth = $('#dateOfBirth').val().trim();
-	var promoterNo = $('#promoterNo').val().trim();
-	var appointmentDate = $('#appointmentDate').val().trim();
-	var relationName = $('#relationName').val();
-	var relationToApplicant = $('#relationToApplicant').val();
-	var address = $('#address').val().trim();
-	var district = $('#district').val();
-	var state = $('#state').val();
-	var pinCode = $('#pinCode').val().trim();
-	var aadharNo = $('#aadharNo').val().trim();
-	var panNo = $('#panNo').val().trim();
-	var contactNo = $('#contactNo').val().trim();
-	var emailId = $('#emailId').val().trim();
+	var type = ($('#type').val() || '').trim();
+	var branchName = ($('#branchName').val() || '').trim();
+	var fullName = ($('#fullName').val() || '').trim();
+	var dateOfBirth = ($('#dateOfBirth').val() || '').trim();
+	var promoterNo = ($('#promoterNo').val() || '').trim();
+	var appointmentDate = ($('#appointmentDate').val() || '').trim();
+	var relationName = ($('#relationName').val() || '').trim();
+	var relationToApplicant = ($('#relationToApplicant').val() || '').trim();
+	var address = ($('#address').val() || '').trim();
+	var district = ($('#district').val() || '').trim();
+	var state = ($('#state').val() || '').trim();
+	var pinCode = ($('#pinCode').val() || '').trim();
+	var aadharNo = ($('#aadharNo').val() || '').trim();
+	var panNo = ($('#panNo').val() || '').trim();
+	var contactNo = ($('#contactNo').val() || '').trim();
+	var emailId = ($('#emailId').val() || '').trim();
 
-	var bankName = $('#bankName').val().trim();
-	var ifscCode = $('#ifscCode').val().trim();
-	var micrCode = $('#micrCode').val().trim();
-	var accountNo = $('#accountNo').val().trim();
+	var bankName = ($('#bankName').val() || '').trim();
+	var ifscCode = ($('#ifscCode').val() || '').trim();
+	var micrCode = ($('#micrCode').val() || '').trim();
+	var accountNo = ($('#accountNo').val() || '').trim();
 
 	//Validations
 	var pinPattern = /^[1-9][0-9]{5}$/;
@@ -578,15 +690,15 @@ $('#updateBtn').click(function(event) {
 	var contactPattern = /^[6-9][0-9]{9}$/;
 	var aadharPattern = /^\d{12}$/;
 	var emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-	var accountNoPattern = /^[0-9]+$/
+	var accountNoPattern = /^[0-9]+$/;
 
 	let isValid = true;
 
 	function validateImageSize(file, labelId, fieldName) {
 		if (file) {
-			let fileSizeKB = file.size / 1024; // Convert bytes to KB
-			if (fileSizeKB < 10 || fileSizeKB > 500) {
-				$('#' + labelId).text(`* ${fieldName.toUpperCase()} SIZE MUST BE IN KB`);
+			let fileSizeKB = file.size / 1024;
+			if (fileSizeKB > 5120) {
+				$('#' + labelId).text(`* ${fieldName.toUpperCase()} SIZE CANNOT EXCEED 5MB`);
 				isValid = false;
 			}
 		}
@@ -812,15 +924,15 @@ $('#updateBtn').click(function(event) {
 		data: formData,
 		processData: false,
 		contentType: false,
-		success: function(response) {
-			if (response.status == "OK") {
-				alert("EXECUTIVE FOUNDER UPDATED SUCCESSFULLY");
+		success: function (response) {
+			if (response && (response.status == "OK" || response.status == "CREATED" || response.status == "FOUND")) {
+				alert(response.message || "EXECUTIVE FOUNDER UPDATED SUCCESSFULLY");
 				location.reload();
 			} else {
-				alert(response.message);
+				alert("UPDATE FAILED: " + (response && response.message ? response.message : 'UNKNOWN ERROR'));
 			}
 		},
-		error: function(xhr) {
+		error: function (xhr) {
 			alert("ERROR: " + xhr.responseText);
 		}
 	});
@@ -886,7 +998,7 @@ function loadExecutiveData() {
 		type: "GET",
 		url: "api/preference/fetchAllExecutiveFounder",
 		contentType: "application/json",
-		success: function(response) {
+		success: function (response) {
 			if (response.status === "FOUND") {
 				totalDataExecutive = response.data;
 				renderTable(currentPageExecutive);
@@ -895,7 +1007,7 @@ function loadExecutiveData() {
 				alert("FAILED TO FETCH DATA: " + response.message);
 			}
 		},
-		error: function() {
+		error: function () {
 			alert("ERROR WHILE CALLING THE API.");
 		}
 	});
@@ -945,7 +1057,7 @@ function togglePageNavigationExecutive() {
 }
 
 // Button click handlers
-$("#prevBtn").click(function() {
+$("#prevBtn").click(function () {
 	if (currentPageExecutive > 1) {
 		currentPageExecutive--;
 		renderTable(currentPageExecutive);
@@ -953,7 +1065,7 @@ $("#prevBtn").click(function() {
 	}
 });
 
-$("#nextBtn").click(function() {
+$("#nextBtn").click(function () {
 	let totalPages = Math.ceil(totalDataExecutive.length / pageSizeExecutive);
 	if (currentPageExecutive < totalPages) {
 		currentPageExecutive++;
@@ -963,7 +1075,7 @@ $("#nextBtn").click(function() {
 });
 
 // Call on page load
-$(document).ready(function() {
+$(document).ready(function () {
 	$("#prevBtn").hide();
 	$("#nextBtn").hide();
 	$("#pageInfo").hide();
@@ -984,7 +1096,7 @@ document.getElementById("baseValue").addEventListener("input", calculateShareAmo
 document.getElementById("shareCount").addEventListener("input", calculateShareAmount);
 
 function convertFormToUpperCase() {
-	$("#formid").find("input[type=text], input[type=date], textarea").each(function() {
+	$("#formid").find("input[type=text], textarea").each(function () {
 		if ($(this).val()) {
 			$(this).val($(this).val().toUpperCase());
 		}

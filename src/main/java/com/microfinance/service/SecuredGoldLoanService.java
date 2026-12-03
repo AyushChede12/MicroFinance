@@ -64,6 +64,9 @@ public class SecuredGoldLoanService {
 	private CustomerSavingsService customerSavingsService;
 
 	@Autowired
+	private CustomerBalanceService customerBalanceService;
+
+	@Autowired
 	private BranchModuleRepo branchModuleRepo;
 
 	private BranchModule resolveBranch(String branchName) {
@@ -222,6 +225,11 @@ public class SecuredGoldLoanService {
 			double updatedBalance = existingBalance + sanctionedAmount;
 			account.setBalance(String.valueOf(updatedBalance));
 			createSavingRepo.save(account);
+			try {
+				if (customerBalanceService != null) {
+					customerBalanceService.setBalance(account.getAccountNumber(), updatedBalance, "GOLD LOAN DISBURSEMENT - " + goldLoan.getGoldID());
+				}
+			} catch (Exception ignored) {}
 
 			try {
 				customerSavingsService.recordAccountTransaction(
@@ -315,6 +323,11 @@ public class SecuredGoldLoanService {
 					bal -= settlementAmount;
 					account.setBalance(String.valueOf(bal));
 					createSavingRepo.save(account);
+					try {
+						if (customerBalanceService != null) {
+							customerBalanceService.setBalance(account.getAccountNumber(), bal, "GOLD LOAN CLOSURE - " + goldLoanCloseRequest.getGoldID());
+						}
+					} catch (Exception ignored) {}
 				}
 
 				try {
@@ -441,6 +454,11 @@ public class SecuredGoldLoanService {
 			accountBalance -= (emiAmount * noOfInst);
 			savingAcc.setBalance(String.format(java.util.Locale.US, "%.2f", accountBalance));
 			createSavingRepo.save(savingAcc);
+			try {
+				if (customerBalanceService != null) {
+					customerBalanceService.setBalance(savingAcc.getAccountNumber(), accountBalance, "GOLD LOAN EMI - " + goldID);
+				}
+			} catch (Exception ignored) {}
 
 			// Record AccountTransaction (Debit)
 			try {
@@ -665,6 +683,11 @@ public class SecuredGoldLoanService {
 		double newBalance = oldBalance - payAmount;
 		acc.setBalance(String.valueOf(newBalance));
 		createSavingRepo.save(acc);
+		try {
+			if (customerBalanceService != null) {
+				customerBalanceService.setBalance(acc.getAccountNumber(), newBalance, "GOLD LOAN INSTALLMENT - " + emi.getGoldID());
+			}
+		} catch (Exception ignored) {}
 
 		String date = emi.getPaymentDate() != null && !emi.getPaymentDate().trim().isEmpty() ? emi.getPaymentDate() : LocalDate.now().toString();
 

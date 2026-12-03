@@ -7,6 +7,7 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.OneToMany;
+import javax.persistence.Transient;
 
 @Entity
 public class BankModule {
@@ -24,6 +25,9 @@ public class BankModule {
 	private String openingBalance;
 	private String closingDate;
 	private String cancelledCheque;
+
+	@Transient
+	private Double currentBalance;
 
 	@OneToMany(mappedBy = "bank")
 	private List<BranchModule> branches;
@@ -122,6 +126,14 @@ public class BankModule {
 
 	public void setBranches(List<BranchModule> branches) {
 		this.branches = branches;
+	}
+
+	public Double getCurrentBalance() {
+		return currentBalance;
+	}
+
+	public void setCurrentBalance(Double currentBalance) {
+		this.currentBalance = currentBalance;
 	}
 
 }

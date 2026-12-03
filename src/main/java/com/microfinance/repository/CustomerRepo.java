@@ -19,6 +19,14 @@ public interface CustomerRepo extends JpaRepository<addCustomer, Long> {
 
 	Optional<addCustomer> findByMemberCode(String customerCode);
 
+	List<addCustomer> findByMemberCodeIgnoreCase(String memberCode);
+
+	List<addCustomer> findByAccountNumberIgnoreCase(String accountNumber);
+
+	boolean existsByAccountNumber(String accountNumber);
+
+	boolean existsByMemberCode(String memberCode);
+
 	List<addCustomer> findByIsApprovedTrue();
 
 	List<addCustomer> findByMemberCodeIn(List<String> memberCodes);

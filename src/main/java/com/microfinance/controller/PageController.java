@@ -16,6 +16,7 @@ import com.microfinance.repository.ApplyForGoldRepo;
 import com.microfinance.repository.CreateLendingGroupRepo;
 import com.microfinance.repository.CreateSavingAccountRepo;
 import com.microfinance.repository.CustomerRepo;
+import com.microfinance.service.CustomerManagementService;
 import com.microfinance.service.TeamManagementService;
 
 import com.microfinance.repository.LoanMangmentSchemeRepo;
@@ -35,6 +36,9 @@ public class PageController {
 
 	@Autowired
 	CustomerRepo customerRepo;
+
+	@Autowired
+	CustomerManagementService customerManagementService;
 
 	@Autowired
 	LoanMangmentSchemeRepo loanMangmentSchemeRepo;
@@ -480,9 +484,10 @@ public class PageController {
 	// Customer Management
 	@GetMapping("/addCustomer")
 	public String getAddClient(Model model) {
-		long maxId = customerRepo.getMaxId();
-		String memberCode = "M" + "0000" + (maxId + 1);
+		String memberCode = customerManagementService.generateNextMemberCode();
+		String accountNumber = customerManagementService.generateNextAccountNumber();
 		model.addAttribute("memberCode", memberCode);
+		model.addAttribute("accountNumber", accountNumber);
 		model.addAttribute("contentPage", "customerManagement/addCustomer.jsp");
 		return "main";
 	}

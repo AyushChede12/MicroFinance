@@ -45,8 +45,38 @@ public class CustomerManagementService {
 	@Autowired
 	BranchModuleRepo branchModuleRepo;
 
+	@Autowired
+	@org.springframework.context.annotation.Lazy
+	private CustomerSavingsService customerSavingsService;
+
+	@Autowired
+	private com.microfinance.repository.SavingAccountActivityRepo savingAccountActivityRepo;
+
 	@Value("${upload.directory}")
 	private String uploadDirectory;
+
+	public synchronized String generateNextMemberCode() {
+		long maxId = customerRepo.getMaxId();
+		long nextNum = maxId + 1;
+		String candidate = String.format("M%05d", nextNum);
+		while (customerRepo.existsByMemberCode(candidate) || customerRepo.existsByMemberCode("M0000" + nextNum)) {
+			nextNum++;
+			candidate = String.format("M%05d", nextNum);
+		}
+		return candidate;
+	}
+
+	public synchronized String generateNextAccountNumber() {
+		long maxCustId = customerRepo.getMaxId();
+		long maxSavingId = createSavingAccountRepo.getMaxId();
+		long nextNum = Math.max(maxCustId, maxSavingId) + 1;
+		String candidate;
+		do {
+			candidate = String.format("2025%08d", nextNum);
+			nextNum++;
+		} while (customerRepo.existsByAccountNumber(candidate) || createSavingAccountRepo.findByAccountNumber(candidate).isPresent());
+		return candidate;
+	}
 
 	public ApiResponse<addCustomer> saveOrUpdateCustomer(CustomerDto clientMasterDto, MultipartFile customerPhoto,
 			MultipartFile customerSignature, MultipartFile customerDriving, MultipartFile customerVoter,
@@ -60,9 +90,39 @@ public class CustomerManagementService {
 			isNew = false;
 		}
 
+		if (isNew) {
+			String memberCode = clientMasterDto.getMemberCode();
+			if (memberCode == null || memberCode.trim().isEmpty() || customerRepo.existsByMemberCode(memberCode.trim().toUpperCase())) {
+				memberCode = generateNextMemberCode();
+			}
+			addcustomer.setMemberCode(memberCode.trim().toUpperCase());
+
+			String accountNumber = clientMasterDto.getAccountNumber();
+			if (accountNumber == null || accountNumber.trim().isEmpty() || customerRepo.existsByAccountNumber(accountNumber.trim().toUpperCase())) {
+				accountNumber = generateNextAccountNumber();
+			}
+			addcustomer.setAccountNumber(accountNumber.trim().toUpperCase());
+		} else {
+			// Updating existing customer: preserve memberCode and accountNumber
+			if (addcustomer.getMemberCode() != null && !addcustomer.getMemberCode().trim().isEmpty()) {
+				// Keep existing memberCode
+			} else if (clientMasterDto.getMemberCode() != null && !clientMasterDto.getMemberCode().trim().isEmpty()) {
+				addcustomer.setMemberCode(clientMasterDto.getMemberCode().trim().toUpperCase());
+			} else {
+				addcustomer.setMemberCode(generateNextMemberCode());
+			}
+
+			if (addcustomer.getAccountNumber() != null && !addcustomer.getAccountNumber().trim().isEmpty()) {
+				// Keep existing accountNumber
+			} else if (clientMasterDto.getAccountNumber() != null && !clientMasterDto.getAccountNumber().trim().isEmpty()) {
+				addcustomer.setAccountNumber(clientMasterDto.getAccountNumber().trim().toUpperCase());
+			} else {
+				addcustomer.setAccountNumber(generateNextAccountNumber());
+			}
+		}
+
 // Mapping fields
 // You already did this correctly
-		addcustomer.setMemberCode(clientMasterDto.getMemberCode());
 		addcustomer.setAuthenticateFor(clientMasterDto.getAuthenticateFor());
 		addcustomer.setSignupDate(clientMasterDto.getSignupDate());
 		addcustomer.setMajor(clientMasterDto.getMajor());
@@ -128,6 +188,53 @@ public class CustomerManagementService {
 		addcustomer.setRemarks(clientMasterDto.getRemarks());
 		addcustomer.setPaymentBy(clientMasterDto.getPaymentBy());
 
+		// Customer Opening Balance & Charges -> Total CustomerBalance
+		double openingBalance = 0.0;
+		if (clientMasterDto.getOpeningBalance() != null) {
+			openingBalance = clientMasterDto.getOpeningBalance();
+		} else if (!isNew && addcustomer.getOpeningBalance() != null) {
+			openingBalance = addcustomer.getOpeningBalance();
+		} else if (isNew && clientMasterDto.getCustomerbalance() != null) {
+			openingBalance = clientMasterDto.getCustomerbalance();
+		}
+		addcustomer.setOpeningBalance(openingBalance);
+
+		double totalCharges = parseDoubleSafe(clientMasterDto.getMemberFees())
+				+ parseDoubleSafe(clientMasterDto.getBuildingFund())
+				+ parseDoubleSafe(clientMasterDto.getAdminCharge())
+				+ parseDoubleSafe(clientMasterDto.getDocumentCharge())
+				+ parseDoubleSafe(clientMasterDto.getEntryFee())
+				+ parseDoubleSafe(clientMasterDto.getOtherCharge());
+
+		double totalCustomerBalance = openingBalance + totalCharges;
+		if (isNew) {
+			addcustomer.setCustomerbalance(totalCustomerBalance);
+		} else {
+			if (addcustomer.getCustomerbalance() == null) {
+				addcustomer.setCustomerbalance(totalCustomerBalance);
+			} else if (clientMasterDto.getCustomerbalance() != null) {
+				addcustomer.setCustomerbalance(clientMasterDto.getCustomerbalance());
+			}
+		}
+
+		if (addcustomer.getCustomerName() == null || addcustomer.getCustomerName().trim().isEmpty()) {
+			StringBuilder nameSb = new StringBuilder();
+			if (addcustomer.getFirstName() != null && !addcustomer.getFirstName().trim().isEmpty()) {
+				nameSb.append(addcustomer.getFirstName().trim());
+			}
+			if (addcustomer.getMiddleName() != null && !addcustomer.getMiddleName().trim().isEmpty()) {
+				if (nameSb.length() > 0) nameSb.append(" ");
+				nameSb.append(addcustomer.getMiddleName().trim());
+			}
+			if (addcustomer.getLastName() != null && !addcustomer.getLastName().trim().isEmpty()) {
+				if (nameSb.length() > 0) nameSb.append(" ");
+				nameSb.append(addcustomer.getLastName().trim());
+			}
+			if (nameSb.length() > 0) {
+				addcustomer.setCustomerName(nameSb.toString().toUpperCase());
+			}
+		}
+
 // Additional
 		addcustomer.setMobileBanking(clientMasterDto.getMobileBanking());
 		addcustomer.setMemberBanking(clientMasterDto.getMemberBanking());
@@ -180,16 +287,28 @@ public class CustomerManagementService {
 		addCustomer saved = customerRepo.save(addcustomer);
 
 		if (isNew) {
-			autoCreateSavingsAccount(saved);
+			autoCreateSavingsAccount(saved, openingBalance, totalCharges, clientMasterDto.getAccountCode());
 			return ApiResponse.success(HttpStatus.CREATED,
-					"CUSTOMER SAVED SUCCESSFULLY. MEMBER CODE: " + saved.getMemberCode(), saved);
+					"CUSTOMER SAVED SUCCESSFULLY. ACCOUNT NUMBER: " + saved.getAccountNumber(), saved);
 		} else {
 			return ApiResponse.success(HttpStatus.OK,
-					"CUSTOMER UPDATED SUCCESSFULLY. MEMBER CODE: " + saved.getMemberCode(), saved);
+					"CUSTOMER UPDATED SUCCESSFULLY. ACCOUNT NUMBER: " + saved.getAccountNumber(), saved);
 		}
 	}
 
-	private void autoCreateSavingsAccount(addCustomer savedCustomer) {
+	private double parseDoubleSafe(String val) {
+		if (val == null || val.trim().isEmpty()) {
+			return 0.0;
+		}
+		try {
+			return Double.parseDouble(val.trim());
+		} catch (Exception e) {
+			return 0.0;
+		}
+	}
+
+	private void autoCreateSavingsAccount(addCustomer savedCustomer, double openingBalance, double totalCharges,
+			String accountCode) {
 		try {
 			// Guard: skip if member code is missing
 			if (savedCustomer.getMemberCode() == null || savedCustomer.getMemberCode().trim().isEmpty()) {
@@ -247,21 +366,135 @@ public class CustomerManagementService {
 			}
 
 			account.setOperationType("Single");
-			account.setBalance("0");
-			account.setOpeningFees("0");
+			double totalCustomerBal = savedCustomer.getCustomerbalance() != null ? savedCustomer.getCustomerbalance() : 0.0;
+			String formattedTotalBal = String.format(java.util.Locale.US, "%.2f", totalCustomerBal);
+			String formattedOpeningBal = String.format(java.util.Locale.US, "%.2f", openingBalance);
+			account.setBalance(formattedTotalBal);
+			account.setOpeningFees(formattedOpeningBal);
 			account.setAccountStatus("1");
 			account.setAccountFreeze("0");
-			account.setModeOfPayment("Cash");
+			account.setModeOfPayment(savedCustomer.getPaymentBy() != null && !savedCustomer.getPaymentBy().trim().isEmpty()
+					? savedCustomer.getPaymentBy().trim() : "Cash");
 			account.setApproved(false);
 
 			account.setPhoto(savedCustomer.getCustomerPhoto());
 			account.setSignature(savedCustomer.getCustomerSignature());
 
-			long maxId = createSavingAccountRepo.getMaxId();
-			String accountNumber = String.format("2025%08d", maxId + 1);
+			String accountNumber = savedCustomer.getAccountNumber();
+			if (accountNumber == null || accountNumber.trim().isEmpty()) {
+				accountNumber = generateNextAccountNumber();
+				savedCustomer.setAccountNumber(accountNumber);
+				customerRepo.save(savedCustomer);
+			}
 			account.setAccountNumber(accountNumber);
 
 			createSavingAccountRepo.save(account);
+
+			if (customerSavingsService != null && (openingBalance > 0 || totalCharges > 0)) {
+				try {
+					String bName = savedCustomer.getBranchName() != null ? savedCustomer.getBranchName().trim().toUpperCase() : "";
+					String payMode = savedCustomer.getPaymentBy() != null && !savedCustomer.getPaymentBy().trim().isEmpty()
+							? savedCustomer.getPaymentBy().trim().toUpperCase() : "CASH";
+					String opDate = savedCustomer.getSignupDate() != null && !savedCustomer.getSignupDate().trim().isEmpty()
+							? savedCustomer.getSignupDate().trim() : java.time.LocalDate.now().toString();
+					double runningBal = 0.0;
+
+					if (openingBalance > 0) {
+						runningBal += openingBalance;
+						String obRef = "TXN_OB_" + savedCustomer.getMemberCode();
+						customerSavingsService.recordAccountTransaction(
+								accountNumber,
+								savedCustomer.getCustomerName(),
+								bName,
+								account.getAccountType(),
+								opDate,
+								"OPENING_BALANCE",
+								openingBalance,
+								0.0,
+								"CUSTOMER REGISTRATION OPENING BALANCE",
+								payMode,
+								obRef,
+								runningBal,
+								"ADMIN"
+						);
+						try {
+							com.microfinance.model.SavingAccountActivity obAct = new com.microfinance.model.SavingAccountActivity();
+							obAct.setSelectSavingTransactionId(obRef);
+							obAct.setTransactionDate(opDate);
+							obAct.setSelectBranchName(bName);
+							obAct.setAccountNumber(accountNumber);
+							obAct.setCustomerCode(savedCustomer.getMemberCode());
+							obAct.setCustomerName(savedCustomer.getCustomerName());
+							obAct.setContactNumber(savedCustomer.getContactNo());
+							obAct.setTransactionFor("Member Registration");
+							obAct.setComments("CUSTOMER REGISTRATION OPENING BALANCE");
+							obAct.setTransactionType("Deposit");
+							obAct.setTransactionAmount(String.format(java.util.Locale.US, "%.2f", openingBalance));
+							obAct.setAverageBalance(String.format(java.util.Locale.US, "%.2f", runningBal));
+							obAct.setPayBy(payMode);
+							obAct.setApproved(true);
+							savingAccountActivityRepo.save(obAct);
+						} catch (Exception ignored) {}
+					}
+
+					if (totalCharges > 0) {
+						runningBal += totalCharges;
+						String feeTxnType = "CASH".equalsIgnoreCase(payMode) ? "CUSTOMER_FEES_CASH" : "TRANSFER";
+						String feeAccCode = (accountCode != null && !accountCode.trim().isEmpty())
+								? accountCode.trim().toUpperCase() : "107";
+						String feeRef = "TXN_FEE_" + savedCustomer.getMemberCode();
+						customerSavingsService.recordAccountTransaction(
+								accountNumber,
+								savedCustomer.getCustomerName(),
+								bName,
+								feeAccCode,
+								opDate,
+								feeTxnType,
+								totalCharges,
+								0.0,
+								"CUSTOMER REGISTRATION FEES & CHARGES - " + savedCustomer.getMemberCode(),
+								payMode,
+								feeRef,
+								runningBal,
+								"ADMIN"
+						);
+						try {
+							com.microfinance.model.SavingAccountActivity feeAct = new com.microfinance.model.SavingAccountActivity();
+							feeAct.setSelectSavingTransactionId(feeRef);
+							feeAct.setTransactionDate(opDate);
+							feeAct.setSelectBranchName(bName);
+							feeAct.setAccountNumber(accountNumber);
+							feeAct.setCustomerCode(savedCustomer.getMemberCode());
+							feeAct.setCustomerName(savedCustomer.getCustomerName());
+							feeAct.setContactNumber(savedCustomer.getContactNo());
+							feeAct.setTransactionFor("Member Registration");
+							feeAct.setComments("CUSTOMER REGISTRATION FEES & CHARGES");
+							feeAct.setTransactionType("Deposit");
+							feeAct.setTransactionAmount(String.format(java.util.Locale.US, "%.2f", totalCharges));
+							feeAct.setAverageBalance(String.format(java.util.Locale.US, "%.2f", runningBal));
+							feeAct.setPayBy(payMode);
+							feeAct.setApproved(true);
+							savingAccountActivityRepo.save(feeAct);
+						} catch (Exception ignored) {}
+					}
+
+					if (runningBal > 0 && (customerSavingsService.isBankPaymentMode(payMode)
+							|| (savedCustomer.getDepositAcNo() != null && !savedCustomer.getDepositAcNo().trim().isEmpty()))) {
+						customerSavingsService.recordBankTransaction(
+								savedCustomer.getDepositAcNo(),
+								account.getBranchName(),
+								opDate,
+								"CUSTOMER REGISTRATION - A/C " + accountNumber + " (" + savedCustomer.getCustomerName() + ") VIA " + payMode,
+								runningBal,
+								0.0,
+								"DEPOSIT",
+								"TXN_REG_" + savedCustomer.getMemberCode()
+						);
+					}
+				} catch (Exception txnEx) {
+					System.err.println("Note: could not record initial customer account transactions: " + txnEx.getMessage());
+				}
+			}
 		} catch (Exception e) {
 			System.err.println("Failed to auto-create savings account for customer: " + e.getMessage());
 			e.printStackTrace();

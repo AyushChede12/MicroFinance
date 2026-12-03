@@ -16,6 +16,10 @@ public class CustomerDto {
 
 	// Customer Details
 	private String memberCode;
+	private String accountNumber;
+	private String accountCode;
+	private Double openingBalance;
+	private Double customerbalance;
 	private String authenticateFor;
 	private String signupDate;
 	private String major;
@@ -140,6 +144,14 @@ public class CustomerDto {
 
 	public void setMemberCode(String memberCode) {
 		this.memberCode = memberCode;
+	}
+
+	public String getAccountNumber() {
+		return accountNumber;
+	}
+
+	public void setAccountNumber(String accountNumber) {
+		this.accountNumber = accountNumber;
 	}
 
 
@@ -810,6 +822,40 @@ public class CustomerDto {
 
 	public void setApproved(String approved) {
 		this.isApproved = "true".equalsIgnoreCase(approved) || "1".equals(approved) || "on".equalsIgnoreCase(approved);
+	}
+
+	public String getAccountCode() {
+		return accountCode;
+	}
+
+	public void setAccountCode(String accountCode) {
+		this.accountCode = accountCode;
+	}
+
+	public Double getOpeningBalance() {
+		return openingBalance;
+	}
+
+	public void setOpeningBalance(Double openingBalance) {
+		this.openingBalance = openingBalance;
+	}
+
+	public Double getCustomerbalance() {
+		return customerbalance;
+	}
+
+	public void setCustomerbalance(Double customerbalance) {
+		this.customerbalance = customerbalance;
+	}
+
+	@JsonIgnore
+	public Double getCustomerBalance() {
+		return customerbalance;
+	}
+
+	@JsonIgnore
+	public void setCustomerBalance(Double customerbalance) {
+		this.customerbalance = customerbalance;
 	}
 
 }

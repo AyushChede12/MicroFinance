@@ -68,7 +68,11 @@ public class DataCorrectionService {
 	FlexibleRenewalRepo flexibleRenewalRepo;
 
 	@Autowired
-	ApplyForGroupLoanRepo applyForGroupLoanRepo;
+	ApplyForGroupLoanRepo applyForGroupLoanRepo;
+
+	@Autowired
+	@org.springframework.context.annotation.Lazy
+	CustomerSavingsService customerSavingsService;
 
 	@Value("${upload.directory}")
 	private String uploadDirectory;
@@ -98,14 +102,20 @@ public class DataCorrectionService {
 		return savingAccountActivityRepo.findAll();
 	}
 
-	public boolean deleteSavingTransaction(Long id) {
-		// TODO Auto-generated method stub
-		if (savingAccountActivityRepo.existsById(id)) {
-			savingAccountActivityRepo.deleteById(id);
-			return true;
-		} else {
-			return false;
-		}
+	public boolean deleteSavingTransaction(Long id) {
+		Optional<SavingAccountActivity> opt = savingAccountActivityRepo.findById(id);
+		if (opt.isPresent()) {
+			String accountNumber = opt.get().getAccountNumber();
+			savingAccountActivityRepo.deleteById(id);
+			if (accountNumber != null && !accountNumber.trim().isEmpty() && customerSavingsService != null) {
+				try {
+					customerSavingsService.findAllByAccountNumberSavingActivity(accountNumber.trim());
+				} catch (Exception ignored) {}
+			}
+			return true;
+		} else {
+			return false;
+		}
 	}
 
 //	public ApiResponse<AddnewinvestmentPM> saveOrUpdatePolicyManagement(PolicyManagementDto policyManagementDto,

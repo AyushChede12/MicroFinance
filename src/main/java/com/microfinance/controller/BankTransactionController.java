@@ -1,7 +1,10 @@
 package com.microfinance.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,6 +37,21 @@ public class BankTransactionController {
 
 		} catch (RuntimeException e) {
 			String msg = e.getMessage() != null ? e.getMessage().toUpperCase() : "FAILED TO SAVE BANK TRANSACTION";
+			return ResponseEntity.badRequest().body(ApiResponse.error(HttpStatus.BAD_REQUEST, msg));
+		}
+	}
+
+	@GetMapping("/by-bank")
+	public ResponseEntity<ApiResponse<List<BankTransaction>>> getTransactionsByBank(
+			@RequestParam Long bankId,
+			@RequestParam(required = false) String fromDate,
+			@RequestParam(required = false) String toDate) {
+
+		try {
+			List<BankTransaction> list = bankTransactionService.getTransactionsByBank(bankId, fromDate, toDate);
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "BANK TRANSACTIONS FETCHED SUCCESSFULLY", list));
+		} catch (Exception e) {
+			String msg = e.getMessage() != null ? e.getMessage().toUpperCase() : "FAILED TO FETCH BANK TRANSACTIONS";
 			return ResponseEntity.badRequest().body(ApiResponse.error(HttpStatus.BAD_REQUEST, msg));
 		}
 	}

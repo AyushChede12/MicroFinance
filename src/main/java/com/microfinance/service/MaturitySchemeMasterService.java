@@ -50,6 +50,9 @@ public class MaturitySchemeMasterService {
 	@Autowired
 	private CustomerSavingsService customerSavingsService;
 
+	@Autowired
+	private CustomerBalanceService customerBalanceService;
+
 	// Save Maturity Scheme
 	public MaturitySchemeMaster saveAllDailyDeposit(MaturitySchemeMaster maturityscheme) {
 		return maturityschemerepo.save(maturityscheme);
@@ -190,6 +193,10 @@ public class MaturitySchemeMasterService {
 						policy.setAmountDue("0.00");
 						policy.setRemark("FULL MATURITY PAID");
 						addInvestmentRepo.save(policy);
+						if (paymentMode.contains("SAVING") && policy.getMemberSelection() != null && customerBalanceService != null) {
+							customerBalanceService.updateBalance(policy.getMemberSelection(), payoutAmount, 0.0,
+									"FULL MATURITY PAYOUT - " + policyCode);
+						}
 					}
 				}
 			}

@@ -408,9 +408,14 @@ public class PreferenceController {
 		ApiResponse<ExecutiveFounder> response = preferenceService.saveExecutiveFounder(executiveFounderDto, photo,
 				signature, aadharCard, panCard, cheque);
 
-		// return new ResponseEntity<>(response, response.getStatus());
+		if (response.getStatus() == HttpStatus.INTERNAL_SERVER_ERROR || response.getData() == null) {
+			return ResponseEntity.status(response.getStatus() != null ? response.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(response);
+		}
+
+		boolean isUpdate = executiveFounderDto.getId() != null && executiveFounderDto.getId() > 0;
 		return ResponseEntity.ok(new ApiResponse<>(HttpStatus.OK,
-				executiveFounderDto.getId() != null ? "DATA UPDATED SUCCESSFULLY" : "DATA SAVED SUCCESSFULLY",
+				isUpdate ? "DATA UPDATED SUCCESSFULLY" : "DATA SAVED SUCCESSFULLY",
 				response.getData()));
 	}
 

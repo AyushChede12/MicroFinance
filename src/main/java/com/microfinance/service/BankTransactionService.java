@@ -96,4 +96,30 @@ public class BankTransactionService {
 		// 7. Save transaction
 		return bankTransactionRepo.save(transaction);
 	}
+
+	@Transactional(readOnly = true)
+	public List<BankTransaction> getTransactionsByBank(Long bankId, String fromDate, String toDate) {
+		List<BankTransaction> list = bankTransactionRepo.findByBank_IdOrderByIdDesc(bankId);
+		if (list == null || list.isEmpty()) {
+			return java.util.Collections.emptyList();
+		}
+		if ((fromDate == null || fromDate.trim().isEmpty()) && (toDate == null || toDate.trim().isEmpty())) {
+			return list;
+		}
+		return list.stream().filter(tx -> {
+			String d = tx.getDate();
+			if (d == null || d.trim().isEmpty()) {
+				return true;
+			}
+			boolean afterFrom = true;
+			boolean beforeTo = true;
+			if (fromDate != null && !fromDate.trim().isEmpty()) {
+				afterFrom = d.compareTo(fromDate.trim()) >= 0;
+			}
+			if (toDate != null && !toDate.trim().isEmpty()) {
+				beforeTo = d.compareTo(toDate.trim()) <= 0;
+			}
+			return afterFrom && beforeTo;
+		}).collect(java.util.stream.Collectors.toList());
+	}
 }

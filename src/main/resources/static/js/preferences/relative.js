@@ -1,7 +1,7 @@
-$(document).ready(function() {
+$(document).ready(function () {
 	$("#updateBtn").hide();
 
-	$("#saveBtn").click(function() {
+	$("#saveBtn").click(function () {
 		convertFormToUpperCase();
 
 		$('#chkrelation').text('');
@@ -29,7 +29,7 @@ $(document).ready(function() {
 			type: 'POST',
 			contentType: 'application/json',
 			data: JSON.stringify(formData),
-			success: function(response) {
+			success: function (response) {
 				if (response.status == 'CREATED') {
 					alert(response.message);
 					location.reload();
@@ -37,7 +37,7 @@ $(document).ready(function() {
 					alert("ERROR: " + (response.message || "UNKNOWN ERROR OCCURRED."));
 				}
 			},
-			error: function(xhr) {
+			error: function (xhr) {
 				console.error('Error:', xhr.responseText);
 				alert('FAILED TO SAVE RELATIVE DATA.');
 			}
@@ -48,7 +48,7 @@ $(document).ready(function() {
 		type: "GET",
 		url: "api/preference/getAllRelativeModule",
 		contentType: "application/json",
-		success: function(response) {
+		success: function (response) {
 			console.log("Full Response from API:", response);
 			if (response.status == "FOUND") {
 				let data = response.data;
@@ -75,7 +75,7 @@ $(document).ready(function() {
 				alert("FAILED TO FETCH RELATIVE DATA: " + response.message);
 			}
 		},
-		error: function() {
+		error: function () {
 			alert("ERROR WHILE CALLING THE API.");
 		}
 	});
@@ -87,15 +87,15 @@ function deleteData(id) {
 			url: "api/preference/deleteRelativeModuleById",
 			type: "POST",
 			data: { id: id },
-			success: function(response) {
-				if (response.status == "OK") {
+			success: function (response) {
+				if (response.status == "FOUND") {
 					alert(response.message);
 					location.reload();
 				} else {
 					alert("DELETE FAILED: " + response.message);
 				}
 			},
-			error: function(xhr, status, error) {
+			error: function (xhr, status, error) {
 				alert("FAILED TO DELETE RELATIVE.");
 				console.error("Error:", error);
 			}
@@ -111,7 +111,7 @@ function viewData(id) {
 		url: "api/preference/getRelativeModuleById",
 		type: "GET",
 		data: { id: id },
-		success: function(response) {
+		success: function (response) {
 			if (response.status == "FOUND") {
 				const rel = response.data;
 				$("#id").val(rel.id);
@@ -120,7 +120,7 @@ function viewData(id) {
 				alert("RELATIVE NOT FOUND: " + response.message);
 			}
 		},
-		error: function(xhr) {
+		error: function (xhr) {
 			alert("REQUEST FAILED: " + xhr.responseText);
 		}
 	});
@@ -154,7 +154,7 @@ function updateRelative() {
 		type: "POST",
 		contentType: "application/json",
 		data: JSON.stringify(payload),
-		success: function(response) {
+		success: function (response) {
 			if (response.status == "OK") {
 				alert("RELATIVE UPDATED SUCCESSFULLY");
 				location.reload();
@@ -162,14 +162,14 @@ function updateRelative() {
 				alert("OPERATION FAILED: " + response.message);
 			}
 		},
-		error: function(xhr) {
+		error: function (xhr) {
 			alert("UPDATE FAILED: " + xhr.responseText);
 		}
 	});
 }
 
 function convertFormToUpperCase() {
-	$("#formid").find("input[type=text], input[type=date], textarea").each(function() {
+	$("#formid").find("input[type=text], input[type=date], textarea").each(function () {
 		if ($(this).val()) {
 			$(this).val($(this).val().toUpperCase());
 		}

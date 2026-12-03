@@ -41,6 +41,7 @@
 						<label for="vehicalNo">BRANCH NAME <span class="star">*</span></label>
 						<select id="branchName" name="branchName" required="required"
 							class="form-control selectField" style="height: 30px;">
+							<option value="">SELECT BRANCH</option>
 						</select> <small id="chkbranchname" style="color: red;"></small>
 					</div>
 				</div>
@@ -106,6 +107,7 @@
 							id="relationToApplicant" name="relationToApplicant"
 							required="required" class="form-control selectField"
 							style="height: 30px;">
+							<option value="">SELECT RELATION</option>
 						</select> <small id="chkrelationtoapplicant" style="color: red;"></small>
 					</div>
 				</div>
@@ -137,7 +139,7 @@
 							id="district" name="district" required="required"
 							class="form-control selectField" style="height: 30px;">
 							<option value="">SELECT DISTRICT</option>
-						</select> <small id="chkstate" style="color: red;"></small>
+						</select> <small id="chkdistrict" style="color: red;"></small>
 					</div>
 				</div>
 
@@ -461,4 +463,4 @@
 </div>
 
 <script
-	src="${pageContext.request.contextPath}/js/preferences/executivePromoter.js"></script>
+	src="${pageContext.request.contextPath}/js/preferences/executivePromoter.js?v=<%= System.currentTimeMillis() %>"></script>

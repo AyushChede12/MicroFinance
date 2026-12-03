@@ -25,6 +25,8 @@ public interface CreateSavingAccountRepo extends JpaRepository<CreateSavingsAcco
 
 	Optional<CreateSavingsAccount> findByAccountNumber(String accountNumber);
 
+	List<CreateSavingsAccount> findByAccountNumberIgnoreCase(String accountNumber);
+
 	List<CreateSavingsAccount> findByTypeofaccountContainingIgnoreCaseAndIsApproved(String keyword, boolean isApproved);
 
 	List<CreateSavingsAccount> findByTypeofaccountContainingIgnoreCase(String keyword);

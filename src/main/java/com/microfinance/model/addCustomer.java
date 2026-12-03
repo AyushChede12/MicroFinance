@@ -1,6 +1,7 @@
 package com.microfinance.model;
 
 import javax.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "add_customer")
@@ -13,6 +14,15 @@ public class addCustomer {
 	// Customer Details
 	@Column(name = "member_code", length = 50)
 	private String memberCode;
+
+	@Column(name = "account_number", length = 50)
+	private String accountNumber;
+
+	@Column(name = "opening_balance")
+	private Double openingBalance = 0.0;
+
+	@Column(name = "customer_balance")
+	private Double customerbalance = 0.0;
 
 	@Column(name = "authenticate_for", length = 50)
 	private String authenticateFor;
@@ -262,6 +272,14 @@ public class addCustomer {
 
 	public void setMemberCode(String memberCode) {
 		this.memberCode = memberCode;
+	}
+
+	public String getAccountNumber() {
+		return accountNumber;
+	}
+
+	public void setAccountNumber(String accountNumber) {
+		this.accountNumber = accountNumber;
 	}
 
 	public Boolean getIsVerified() {
@@ -902,6 +920,32 @@ public class addCustomer {
 
 	public void setInterestPercent(String interestPercent) {
 		this.interestPercent = interestPercent;
+	}
+
+	public Double getOpeningBalance() {
+		return openingBalance;
+	}
+
+	public void setOpeningBalance(Double openingBalance) {
+		this.openingBalance = openingBalance;
+	}
+
+	public Double getCustomerbalance() {
+		return customerbalance;
+	}
+
+	public void setCustomerbalance(Double customerbalance) {
+		this.customerbalance = customerbalance;
+	}
+
+	@JsonIgnore
+	public Double getCustomerBalance() {
+		return customerbalance;
+	}
+
+	@JsonIgnore
+	public void setCustomerBalance(Double customerbalance) {
+		this.customerbalance = customerbalance;
 	}
 
 	// Getters and Setters (Omitted for brevity, add all your previous ones here)

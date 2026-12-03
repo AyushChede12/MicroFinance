@@ -180,14 +180,42 @@ public class PreferenceService {
 //		}
 //	}
 
+	public Double calculateBankCurrentBalance(BankModule bank) {
+		if (bank == null || bank.getId() == null) {
+			return 0.0;
+		}
+		List<BankTransaction> transactions = bankTransactionRepo.findByBank_IdOrderByIdDesc(bank.getId());
+		if (transactions != null && !transactions.isEmpty()) {
+			Double latestBalance = transactions.get(0).getBalance();
+			if (latestBalance != null) {
+				return latestBalance;
+			}
+		}
+		String openingBalance = bank.getOpeningBalance();
+		if (openingBalance != null && !openingBalance.trim().isEmpty()) {
+			try {
+				return Double.parseDouble(openingBalance.trim());
+			} catch (NumberFormatException e) {
+				return 0.0;
+			}
+		}
+		return 0.0;
+	}
+
 	public List<BankModule> fetchAllBankModule() {
-		// TODO Auto-generated method stub
-		return bankModuleRepo.findAll();
+		List<BankModule> banks = bankModuleRepo.findAll();
+		if (banks != null) {
+			for (BankModule b : banks) {
+				b.setCurrentBalance(calculateBankCurrentBalance(b));
+			}
+		}
+		return banks;
 	}
 
 	public Optional<BankModule> findBankDataById(Long id) {
-		// TODO Auto-generated method stub
-		return bankModuleRepo.findById(id);
+		Optional<BankModule> bankOpt = bankModuleRepo.findById(id);
+		bankOpt.ifPresent(b -> b.setCurrentBalance(calculateBankCurrentBalance(b)));
+		return bankOpt;
 	}
 
 	public boolean deleteBankModule(long id) {
@@ -633,6 +661,7 @@ public class PreferenceService {
 
 		// Save entity to the database
 		BankModule savedBankModule = bankModuleRepo.save(bankModule);
+		savedBankModule.setCurrentBalance(calculateBankCurrentBalance(savedBankModule));
 
 		if (isNew) {
 			return ApiResponse.success(HttpStatus.CREATED,

@@ -77,6 +77,9 @@ public class JointLiabilityLoanService {
 	private CustomerSavingsService customerSavingsService;
 
 	@Autowired
+	private CustomerBalanceService customerBalanceService;
+
+	@Autowired
 	private BranchModuleRepo branchModuleRepo;
 
 	@Value("${upload.directory}")
@@ -458,6 +461,11 @@ public class JointLiabilityLoanService {
 					double newBalance = currentBalance + sharePerMember;
 					existingAccount.setBalance(String.valueOf(newBalance));
 					createSavingRepo.save(existingAccount);
+					try {
+						if (customerBalanceService != null) {
+							customerBalanceService.setBalance(existingAccount.getAccountNumber(), newBalance, "GROUP LOAN DISBURSEMENT - " + groupLoan.getGroupID());
+						}
+					} catch (Exception ignored) {}
 
 					// Record AccountTransaction for each group member
 					try {
@@ -570,6 +578,11 @@ public class JointLiabilityLoanService {
 						curBal -= emi;
 						acc.setBalance(String.valueOf(curBal));
 						createSavingRepo.save(acc);
+						try {
+							if (customerBalanceService != null) {
+								customerBalanceService.setBalance(acc.getAccountNumber(), curBal, "JOINT LIABILITY EMI - " + repayment.getGroupID());
+							}
+						} catch (Exception ignored) {}
 					}
 
 					try {
@@ -665,6 +678,11 @@ public class JointLiabilityLoanService {
 						curBal -= settlementAmount;
 						acc.setBalance(String.valueOf(curBal));
 						createSavingRepo.save(acc);
+						try {
+							if (customerBalanceService != null) {
+								customerBalanceService.setBalance(acc.getAccountNumber(), curBal, "JOINT LIABILITY SETTLEMENT - " + closure.getGroupCode());
+							}
+						} catch (Exception ignored) {}
 					}
 
 					try {

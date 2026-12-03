@@ -99,6 +99,12 @@ public class CustomerSavingsService {
 	@Autowired
 	private LoanPaymentRepo loanPaymentRepo;
 
+	@Autowired
+	private CustomerManagementService customerManagementService;
+
+	@Autowired
+	private CustomerBalanceService customerBalanceService;
+
 	@Autowired(required = false)
 	private LoanApplicationRepo loanApplicationRepo;
 
@@ -161,7 +167,22 @@ public class CustomerSavingsService {
 			at.setBalance(prevBal + cr - dr);
 		}
 
-		return accountTransactionRepo.save(at);
+		AccountTransaction savedTxn = accountTransactionRepo.save(at);
+
+		// Synchronize customer balance in addCustomer
+		try {
+			if (customerBalanceService != null && accountNumber != null && !accountNumber.trim().isEmpty()) {
+				if (exactBalance != null) {
+					customerBalanceService.setBalance(accountNumber.trim(), exactBalance, narration);
+				} else {
+					customerBalanceService.updateBalance(accountNumber.trim(), cr, dr, narration);
+				}
+			}
+		} catch (Exception ex) {
+			System.err.println("Warning: customer balance sync in recordAccountTransaction failed: " + ex.getMessage());
+		}
+
+		return savedTxn;
 	}
 
 	public Double getCurrentAccountBalance(String accountNumber) {
@@ -337,6 +358,16 @@ public class CustomerSavingsService {
 
 		if (list != null) {
 			for (addCustomer c : list) {
+				if (c.getAccountNumber() == null || c.getAccountNumber().trim().isEmpty()) {
+					List<CreateSavingsAccount> existingAccounts = createSavingAccountRepo.findBySelectByCustomer(c.getMemberCode());
+					if (existingAccounts != null && !existingAccounts.isEmpty() && existingAccounts.get(0).getAccountNumber() != null) {
+						c.setAccountNumber(existingAccounts.get(0).getAccountNumber());
+						customerRepo.save(c);
+					} else {
+						c.setAccountNumber(customerManagementService.generateNextAccountNumber());
+						customerRepo.save(c);
+					}
+				}
 				if (c.getCustomerName() != null) c.setCustomerName(c.getCustomerName().trim().toUpperCase());
 				if (c.getFirstName() != null) c.setFirstName(c.getFirstName().trim().toUpperCase());
 				if (c.getMiddleName() != null) c.setMiddleName(c.getMiddleName().trim().toUpperCase());
@@ -527,9 +558,13 @@ public class CustomerSavingsService {
 
 		String bal = savingAccountDto.getBalance();
 		if (bal == null || bal.trim().isEmpty() || "0".equals(bal.trim())) {
-			bal = savingAccountDto.getOpeningFees();
+			if (!isNew && createSavingsAccount.getBalance() != null && !createSavingsAccount.getBalance().trim().isEmpty()) {
+				bal = createSavingsAccount.getBalance().trim();
+			} else if (savingAccountDto.getOpeningFees() != null && !savingAccountDto.getOpeningFees().trim().isEmpty()) {
+				bal = savingAccountDto.getOpeningFees();
+			}
 		}
-		createSavingsAccount.setBalance(bal != null ? bal.trim() : "0");
+		createSavingsAccount.setBalance(bal != null && !bal.trim().isEmpty() ? bal.trim() : "0");
 		createSavingsAccount.setFinancialConsultantCode(toUpperStr(savingAccountDto.getFinancialConsultantCode()));
 		createSavingsAccount.setFinancialConsultantName(toUpperStr(savingAccountDto.getFinancialConsultantName()));
 		createSavingsAccount.setOpeningFees(savingAccountDto.getOpeningFees());
@@ -556,9 +591,18 @@ public class CustomerSavingsService {
 		if (savingAccountDto.getAccountNumber() != null && !savingAccountDto.getAccountNumber().trim().isEmpty()) {
 			createSavingsAccount.setAccountNumber(toUpperStr(savingAccountDto.getAccountNumber()));
 		} else if (createSavingsAccount.getAccountNumber() == null || createSavingsAccount.getAccountNumber().trim().isEmpty()) {
-			long maxId = createSavingAccountRepo.getMaxId();
-			String accNum = String.format("2025%08d", maxId + 1);
-			createSavingsAccount.setAccountNumber(accNum);
+			String custAccNo = null;
+			if (savingAccountDto.getSelectByCustomer() != null && !savingAccountDto.getSelectByCustomer().trim().isEmpty()) {
+				List<addCustomer> custs = customerRepo.findBymemberCode(savingAccountDto.getSelectByCustomer().trim());
+				if (custs != null && !custs.isEmpty() && custs.get(0).getAccountNumber() != null && !custs.get(0).getAccountNumber().trim().isEmpty()) {
+					custAccNo = custs.get(0).getAccountNumber().trim().toUpperCase();
+				}
+			}
+			if (custAccNo != null && !custAccNo.isEmpty()) {
+				createSavingsAccount.setAccountNumber(custAccNo);
+			} else {
+				createSavingsAccount.setAccountNumber(customerManagementService.generateNextAccountNumber());
+			}
 		}
 		// Set photo path (already fetched)
 		if (photo != null && !photo.isEmpty()) {
@@ -673,12 +717,24 @@ public class CustomerSavingsService {
 				} catch (Exception ex) {
 					System.err.println("Error saving initial account opening activity: " + ex.getMessage());
 				}
+			} else if (customerBalanceService != null && saveSavingAccountDetails.getSelectByCustomer() != null) {
+				Double existingCustBal = customerBalanceService.getCustomerBalance(saveSavingAccountDetails.getSelectByCustomer());
+				if (existingCustBal != null && existingCustBal > 0) {
+					saveSavingAccountDetails.setBalance(String.format(java.util.Locale.US, "%.2f", existingCustBal));
+					createSavingAccountRepo.save(saveSavingAccountDetails);
+				}
 			}
 
 			return ApiResponse.success(HttpStatus.CREATED,
 					"SAVED SUCCESSFULLY. CUSTOMER NAME: " + (saveSavingAccountDetails.getEnterCustomerName() != null ? saveSavingAccountDetails.getEnterCustomerName().toUpperCase() : ""),
 					saveSavingAccountDetails);
 		} else {
+			if (customerBalanceService != null && savingAccountDto.getBalance() != null
+					&& !savingAccountDto.getBalance().trim().isEmpty()) {
+				try {
+					customerBalanceService.syncCustomerFromSavingsAccount(saveSavingAccountDetails);
+				} catch (Exception ignored) {}
+			}
 			return ApiResponse.success(HttpStatus.OK,
 					"UPDATED SUCCESSFULLY. CUSTOMER NAME: " + (saveSavingAccountDetails.getEnterCustomerName() != null ? saveSavingAccountDetails.getEnterCustomerName().toUpperCase() : ""),
 					saveSavingAccountDetails);
@@ -1019,13 +1075,20 @@ public class CustomerSavingsService {
 
 		if (!hasRegActivity) {
 			double openingAmt = 0.0;
-			// Check member fees from customer master
+			// Check customerbalance (includes opening balance + registration charges) or member fees from customer master
 			if (acc.getSelectByCustomer() != null && !acc.getSelectByCustomer().trim().isEmpty()) {
 				List<addCustomer> custs = addcustomerRepo.findByMemberCode(acc.getSelectByCustomer().trim());
-				if (custs != null && !custs.isEmpty() && custs.get(0).getMemberFees() != null) {
-					try {
-						openingAmt = Double.parseDouble(custs.get(0).getMemberFees().trim());
-					} catch (Exception ignored) {
+				if (custs != null && !custs.isEmpty()) {
+					addCustomer cust = custs.get(0);
+					if (existingActivities.isEmpty() && cust.getCustomerbalance() != null && cust.getCustomerbalance() > 0) {
+						openingAmt = cust.getCustomerbalance();
+					} else if (cust.getOpeningBalance() != null && cust.getOpeningBalance() > 0) {
+						openingAmt = cust.getOpeningBalance();
+					} else if (cust.getMemberFees() != null) {
+						try {
+							openingAmt = Double.parseDouble(cust.getMemberFees().trim());
+						} catch (Exception ignored) {
+						}
 					}
 				}
 			}
@@ -1352,11 +1415,18 @@ public class CustomerSavingsService {
 			act.setAverageBalance(String.format(java.util.Locale.US, "%.2f", runningBal));
 		}
 
-		// Keep CreateSavingsAccount balance in sync with verified running balance
-		String calculatedBal = String.format(java.util.Locale.US, "%.2f", runningBal);
-		if (!calculatedBal.equals(acc.getBalance())) {
-			acc.setBalance(calculatedBal);
-			createSavingAccountRepo.save(acc);
+		// Keep CreateSavingsAccount balance and addCustomer.customerbalance in sync with verified running balance
+		if (!allList.isEmpty()) {
+			String calculatedBal = String.format(java.util.Locale.US, "%.2f", runningBal);
+			if (!calculatedBal.equals(acc.getBalance())) {
+				acc.setBalance(calculatedBal);
+				createSavingAccountRepo.save(acc);
+			}
+			try {
+				if (customerBalanceService != null) {
+					customerBalanceService.setBalance(accountNumber, runningBal, "SAVING ACTIVITY SYNC");
+				}
+			} catch (Exception ignored) {}
 		}
 
 		// Synchronize activities to AccountTransaction table
@@ -1447,6 +1517,12 @@ public class CustomerSavingsService {
 			CreateSavingsAccount account = optionalAccount.get();
 			account.setBalance(newBalance); // or use `setAverageBalance()` if that's your actual field
 			createSavingAccountRepo.save(account);
+			try {
+				if (customerBalanceService != null && newBalance != null && !newBalance.trim().isEmpty()) {
+					double bal = Double.parseDouble(newBalance.trim());
+					customerBalanceService.setBalance(accountNumber, bal, "AVERAGE BALANCE UPDATE");
+				}
+			} catch (Exception ignored) {}
 			return true;
 		}
 		return false;
@@ -1489,7 +1565,6 @@ public class CustomerSavingsService {
 	}
 
 	public savingAccountFundTransfer saveSavingAccountFundTransfer(savingAccountFundTransfer savingAccFundTransfer) {
-		// TODO Auto-generated method stub
 		return savingAccFundTransferRepo.save(savingAccFundTransfer);
 	}
 
@@ -1576,7 +1651,7 @@ public class CustomerSavingsService {
 			}
 		}
 
-		// 4. Mark account inactive and clear balance in CreateSavingsAccount
+		// 4. Mark account inactive and clear balance in CreateSavingsAccount and addCustomer
 		if (accountCloser.getAccountNumber() != null && !accountCloser.getAccountNumber().trim().isEmpty()) {
 			Optional<CreateSavingsAccount> optAcc = createSavingAccountRepo.findByAccountNumber(accountCloser.getAccountNumber().trim());
 			if (optAcc.isPresent()) {
@@ -1585,6 +1660,11 @@ public class CustomerSavingsService {
 				acc.setBalance("0.00");
 				createSavingAccountRepo.save(acc);
 			}
+			try {
+				if (customerBalanceService != null) {
+					customerBalanceService.setBalance(accountCloser.getAccountNumber().trim(), 0.0, "ACCOUNT CLOSURE");
+				}
+			} catch (Exception ignored) {}
 		}
 
 		return saved;

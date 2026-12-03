@@ -43,6 +43,9 @@ public class CustomerManagementController {
 	@Autowired
 	CustomerRepo customerRepo;
 
+	@Autowired
+	private com.microfinance.service.CustomerBalanceService customerBalanceService;
+
 	@PostMapping("/saveOrUpdateCustomer")
 	public ResponseEntity<ApiResponse<addCustomer>> saveOrUpdateCustomer(
 			@RequestParam(value = "customerData", required = false) String customerDataJson,
@@ -84,6 +87,26 @@ public class CustomerManagementController {
 		List<addCustomer> list = customerService.getAllCustomer();
 
 		return ResponseEntity.ok(new ApiResponse<>(HttpStatus.OK, "CUSTOMER DATA FETCHED SUCCESSFULLY", list));
+	}
+
+	@GetMapping("/getNextCustomerDetails")
+	public ResponseEntity<ApiResponse<Map<String, String>>> getNextCustomerDetails() {
+		Map<String, String> data = new HashMap<>();
+		data.put("memberCode", customerService.generateNextMemberCode());
+		data.put("accountNumber", customerService.generateNextAccountNumber());
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "NEXT CODES GENERATED SUCCESSFULLY", data));
+	}
+
+	@GetMapping("/getCustomerBalance")
+	public ResponseEntity<ApiResponse<Map<String, Object>>> getCustomerBalance(
+			@RequestParam(value = "accountNumber", required = false) String accountNumber,
+			@RequestParam(value = "memberCode", required = false) String memberCode) {
+		String identifier = (accountNumber != null && !accountNumber.trim().isEmpty()) ? accountNumber : memberCode;
+		Double balance = customerBalanceService != null ? customerBalanceService.getCustomerBalance(identifier) : 0.0;
+		Map<String, Object> data = new HashMap<>();
+		data.put("identifier", identifier);
+		data.put("customerbalance", balance);
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "CUSTOMER BALANCE FETCHED SUCCESSFULLY", data));
 	}
 
 	// get Data by MemberCode

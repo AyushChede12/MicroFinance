@@ -230,9 +230,7 @@
 		<div class="col-md-4">
 			<div class="bank-summary">
 				<div class="label">TOTAL CURRENT BALANCE</div>
-				<div class="value" id="totalCurrentBalance">NOT AVAILABLE</div>
-				<small class="text-muted">REQUIRES BACKEND CURRENT-BALANCE
-					DATA</small>
+				<div class="value" id="totalCurrentBalance">₹0.00</div>
 			</div>
 		</div>
 	</div>
@@ -322,9 +320,7 @@
 				</tbody>
 			</table>
 		</div>
-		<small class="text-muted">TRANSACTION HISTORY REQUIRES A GET
-			API FROM THE BACKEND. DO NOT USE THIS SCREEN AS A SUBSTITUTE FOR BANK
-			RECONCILIATION.</small>
+		<small class="text-muted">DO NOT USE THIS SCREEN AS A SUBSTITUTE FOR BANK RECONCILIATION.</small>
 	</div>
 </div>
 
@@ -336,4 +332,4 @@
 	</div>
 </div>
 
-<script src="${pageContext.request.contextPath}/js/preferences/bank.js"></script>
+<script src="${pageContext.request.contextPath}/js/preferences/bank.js?v=<%= System.currentTimeMillis() %>"></script>

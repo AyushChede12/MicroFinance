@@ -140,6 +140,22 @@ function handleToCustomerChange() {
 		if (customer.branchName && !$("#branch").val()) {
 			$("#branch").val(customer.branchName.toUpperCase());
 		}
+
+		// Populate previous account balance from addCustomer.customerbalance
+		if (customer.customerbalance !== undefined && customer.customerbalance !== null) {
+			$("#previousAccountBalance").val(Number(customer.customerbalance).toFixed(2));
+		} else {
+			$.ajax({
+				url: "api/customermanagement/getCustomerBalance",
+				type: "GET",
+				data: { memberCode: selectedCode },
+				success: function (res) {
+					if (res && res.data && res.data.customerbalance !== undefined) {
+						$("#previousAccountBalance").val(Number(res.data.customerbalance).toFixed(2));
+					}
+				}
+			});
+		}
 	}
 }
 

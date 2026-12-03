@@ -89,6 +89,9 @@ public class CustomerSavingsController {
 	@Autowired
 	com.microfinance.repository.SavingAccountActivityRepo savingAccountActivityRepo;
 
+	@Autowired
+	private com.microfinance.service.CustomerBalanceService customerBalanceService;
+
 	@Value("${upload.directory}")
 	private String uploadDirectory;
 
@@ -348,6 +351,11 @@ public class CustomerSavingsController {
 								acc.setBranchName(matched);
 							}
 						}
+						if ((acc.getBalance() == null || acc.getBalance().trim().isEmpty()
+								|| "0".equals(acc.getBalance().trim()) || "0.00".equals(acc.getBalance().trim()))
+								&& cust.getCustomerbalance() != null && cust.getCustomerbalance() > 0) {
+							acc.setBalance(String.format(java.util.Locale.US, "%.2f", cust.getCustomerbalance()));
+						}
 					} else {
 						acc.setInterestPercent("0");
 					}
@@ -431,6 +439,11 @@ public class CustomerSavingsController {
 					}
 					if (acc.getContactNumber() == null || acc.getContactNumber().trim().isEmpty()) {
 						acc.setContactNumber(cust.getContactNo());
+					}
+					if ((acc.getBalance() == null || acc.getBalance().trim().isEmpty()
+							|| "0".equals(acc.getBalance().trim()) || "0.00".equals(acc.getBalance().trim()))
+							&& cust.getCustomerbalance() != null && cust.getCustomerbalance() > 0) {
+						acc.setBalance(String.format(java.util.Locale.US, "%.2f", cust.getCustomerbalance()));
 					}
 					if (acc.getBranchName() == null && cust.getBranchName() != null
 							&& !cust.getBranchName().trim().isEmpty()) {
@@ -746,6 +759,13 @@ public class CustomerSavingsController {
 
 			createSavingAccountRepo.save(debitAccount);
 			createSavingAccountRepo.save(creditAccount);
+
+			try {
+				if (customerBalanceService != null) {
+					customerBalanceService.setBalance(debitAccount.getAccountNumber(), newDebitBalance, "FUND TRANSFER DEBIT");
+					customerBalanceService.setBalance(creditAccount.getAccountNumber(), newCreditBalance, "FUND TRANSFER CREDIT");
+				}
+			} catch (Exception ignored) {}
 
 			// Enrich transfer record
 			savingAccFundTransfer.setDebitAccountType(isDebitCurrent ? "CURRENT" : "SAVING");

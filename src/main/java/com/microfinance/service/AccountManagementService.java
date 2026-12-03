@@ -170,6 +170,9 @@ public class AccountManagementService {
 	private CreateSavingAccountRepo createSavingsAccountRepo;
 
 	@Autowired
+	private CustomerBalanceService customerBalanceService;
+
+	@Autowired
 	private AccountTransactionRepo accountTransactionRepo;
 
 	/**
@@ -514,6 +517,19 @@ public class AccountManagementService {
 			at.setCreatedAt(LocalDateTime.now());
 			at.setCreatedBy("ADMIN");
 			accountTransactionRepo.save(at);
+
+			// Synchronize customer balance in addCustomer
+			try {
+				if (customerBalanceService != null && accountNumber != null && !accountNumber.trim().isEmpty() && !"NA".equalsIgnoreCase(accountNumber.trim())) {
+					if (balance != null && balance > 0) {
+						customerBalanceService.setBalance(accountNumber.trim(), balance, narration);
+					} else {
+						customerBalanceService.updateBalance(accountNumber.trim(), credit, debit, narration);
+					}
+				}
+			} catch (Exception ex) {
+				System.err.println("Warning: customer balance sync in AccountManagementService failed: " + ex.getMessage());
+			}
 		} catch (Exception e) {
 			System.err.println("FAILED TO RECORD ACCOUNT TRANSACTION: " + e.getMessage());
 		}
@@ -2284,6 +2300,11 @@ public class AccountManagementService {
 		// 6️⃣ Master table balance update karo
 		account.setBalance(String.valueOf(newBalance));
 		createSavingAccountRepo.save(account);
+		try {
+			if (customerBalanceService != null) {
+				customerBalanceService.setBalance(accountNumber, newBalance, "CASH DEPOSIT");
+			}
+		} catch (Exception ignored) {}
 	}
 
 	public List<LoanPayment> searchCheque(String typeOfLoan, String branchName, String startDate, String endDate,

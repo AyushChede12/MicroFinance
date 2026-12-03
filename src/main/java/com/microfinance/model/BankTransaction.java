@@ -7,6 +7,8 @@ import javax.persistence.Id;
 import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 @Entity
 public class BankTransaction {
 
@@ -25,10 +27,12 @@ public class BankTransaction {
 
 	@ManyToOne
 	@JoinColumn(name = "bank_id", nullable = false)
+	@JsonIgnoreProperties({ "branches" })
 	private BankModule bank;
 
 	@ManyToOne
 	@JoinColumn(name = "branch_id")
+	@JsonIgnoreProperties({ "bank" })
 	private BranchModule branch;
 
 	public Long getId() {

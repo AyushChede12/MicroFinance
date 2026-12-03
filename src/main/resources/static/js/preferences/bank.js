@@ -355,16 +355,18 @@ function loadBanks() {
 function getCurrentBalance(bank) {
 
     if (
-        bank.currentBalance === null ||
-        bank.currentBalance === undefined ||
-        bank.currentBalance === ""
+        bank.currentBalance !== null &&
+        bank.currentBalance !== undefined &&
+        bank.currentBalance !== ""
     ) {
-        return null;
+        const amount = Number(bank.currentBalance);
+        if (Number.isFinite(amount)) {
+            return amount;
+        }
     }
 
-    const amount = Number(bank.currentBalance);
-
-    return Number.isFinite(amount) ? amount : null;
+    const opening = Number(bank.openingBalance);
+    return Number.isFinite(opening) ? opening : 0;
 }
 
 
@@ -516,29 +518,16 @@ function updateBankSummary() {
 
     const balances = bankRows.map(getCurrentBalance);
 
-    if (
-        balances.length &&
-        balances.every(function (value) {
-            return value !== null;
-        })
-    ) {
-        const currentTotal = balances.reduce(
-            function (sum, value) {
-                return sum + value;
-            },
-            0
-        );
+    const currentTotal = balances.reduce(
+        function (sum, value) {
+            return sum + (Number.isFinite(value) ? value : 0);
+        },
+        0
+    );
 
-        $("#totalCurrentBalance").text(
-            money(currentTotal)
-        );
-
-    } else {
-
-        $("#totalCurrentBalance").text(
-            "Not available"
-        );
-    }
+    $("#totalCurrentBalance").text(
+        money(currentTotal)
+    );
 }
 
 
