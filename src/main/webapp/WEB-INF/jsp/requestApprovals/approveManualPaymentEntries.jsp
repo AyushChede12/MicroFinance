@@ -49,8 +49,10 @@
 
 		<div class="row">
 			<div class="col-12 text-center mt-3">
-				<button id="findBtn" class="btnStyle"
+				<button type="button" id="findBtn" class="btnStyle"
 					style="background-color: #FFA500;">FIND</button>
+				<button type="button" id="resetBtn" class="btnStyle"
+					style="background-color: #6c757d;">RESET</button>
 			</div>
 		</div>
 	</form>
@@ -67,6 +69,7 @@
 								<tr style="font-family: 'Poppins', sans-serif;">
 									<th scope="col"><input type="checkbox" id="selectAll" /></th>
 									<th scope="col">SR NO.</th>
+									<th scope="col">ENTRY TYPE</th>
 									<th scope="col">VOUCHER ID</th>
 									<th scope="col">DATE OF ENTRY</th>
 									<th scope="col">BRANCH NAME</th>
@@ -90,8 +93,10 @@
 
 	<div class="row">
 		<div class="col-12 text-center mt-3">
-			<button id="approvedBtn" class="btnStyle"
+			<button type="button" id="approvedBtn" class="btnStyle"
 				style="background-color: #FFA500;">APPROVE</button>
+			<button type="button" id="rejectBtn" class="btnStyle"
+				style="background-color: #dc3545;">REJECT</button>
 		</div>
 	</div>
 </div>

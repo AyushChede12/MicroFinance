@@ -51,8 +51,10 @@
 
 <div class="row">
 	<div class="col-12 text-center mt-3">
-		<button id="findsavingTransactionBtn" class="btnStyle"
+		<button type="button" id="findsavingTransactionBtn" class="btnStyle"
 			style="background-color: #FFA500;">FIND</button>
+		<button type="button" id="resetBtn" class="btnStyle"
+			style="background-color: #6c757d;">RESET</button>
 	</div>
 </div>
 </form>
@@ -68,7 +70,7 @@
 					<table class="table table-borderless datatable">
 						<thead class="table-light">
 							<tr style="font-family: 'Poppins', sans-serif;">
-								<th></th>
+								<th><input type="checkbox" id="selectAll" /></th>
 								<th scope="col">SR NO.</th>
 								<th scope="col">ACCOUNT NUMBER</th>
 								<th scope="col">CUSTOMER NAME</th>
@@ -99,49 +101,3 @@
 <!-- <script src="js/chartScript.js"></script> -->
 <script src="./js/adminscript.js"></script>
 <script src="./js/RequestApproval/ApproveSavingTransaction.js"></script>
-<script>
-	$(document).ready(function() {
-		searchInTheSavingTransaction();
-		branchNameDropdown();
-
-		// Button click filter
-		$('#findsavingTransactionBtn').on('click', function(e) {
-			e.preventDefault(); // Prevent form submission
-			filterByBranchName();
-		});
-
-		// Button click Approve
-		$('#approveSavingTransactionBtn').on('click', function(e) {
-			e.preventDefault();
-			const selectedIds = [];
-			$('.member-checkbox:checked').each(function() {
-				const id = $(this).val();
-				if (id) selectedIds.push(id);
-			});
-
-			if (selectedIds.length === 0) {
-				alert("PLEASE SELECT AT LEAST ONE ROW TO APPROVE.");
-				return;
-			}
-
-			const requests = selectedIds.map(function(id) {
-				return $.ajax({
-					url: "api/requestapproval/approvedSavingTransactionData",
-					type: "POST",
-					data: { id: id, isApproved: true }
-				});
-			});
-
-			$.when.apply($, requests)
-				.done(function() {
-					alert("SAVING TRANSACTIONS APPROVED SUCCESSFULLY!");
-					location.reload();
-				})
-				.fail(function(xhr) {
-					console.error("ERROR APPROVING SAVING TRANSACTIONS:", xhr);
-					alert("FAILED TO APPROVE SELECTED TRANSACTIONS.");
-				});
-		});
-
-	});
-</script>

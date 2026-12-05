@@ -11,19 +11,24 @@ $(document).ready(function() {
         filterInterBranchData();
     });
 
-    $('#approvedBtn').on('click', function(e) {
+    $('#resetBtn').on('click', function(e) {
         e.preventDefault();
+        $('#branchName').val('');
+        $('#fromDate').val('');
+        $('#toDate').val('');
+        $('#selectAll').prop('checked', false);
+        renderTable(allInterBranchData);
+    });
 
+    function submitInterBranchDecision(isApproved) {
         const selectedIds = [];
-        $('.approval-checkbox:checked').each(function() {
+        $('.approval-checkbox:checked:not(:disabled)').each(function() {
             const id = $(this).data('id');
-            if (id) {
-                selectedIds.push(id);
-            }
+            if (id) selectedIds.push(id);
         });
 
         if (selectedIds.length === 0) {
-            alert("PLEASE SELECT AT LEAST ONE TRANSACTION TO APPROVE.");
+            alert("PLEASE SELECT AT LEAST ONE TRANSACTION.");
             return;
         }
 
@@ -33,25 +38,35 @@ $(document).ready(function() {
                 type: "POST",
                 data: {
                     id: id,
-                    isApproved: true
+                    isApproved: isApproved
                 }
             });
         });
 
         $.when.apply($, requests)
             .done(function() {
-                alert("INTER-BRANCH CASH TRANSFERS APPROVED SUCCESSFULLY!");
+                alert(isApproved ? "INTER-BRANCH CASH TRANSFERS APPROVED SUCCESSFULLY!" : "INTER-BRANCH CASH TRANSFERS REJECTED SUCCESSFULLY!");
                 location.reload();
             })
             .fail(function(xhr) {
-                console.error("ERROR APPROVING TRANSFERS:", xhr);
-                alert("FAILED TO APPROVE SELECTED TRANSFERS.");
+                console.error("ERROR UPDATING TRANSFERS:", xhr);
+                alert("FAILED TO UPDATE SELECTED TRANSFERS.");
             });
+    }
+
+    $('#approvedBtn').on('click', function(e) {
+        e.preventDefault();
+        submitInterBranchDecision(true);
+    });
+
+    $('#rejectBtn').on('click', function(e) {
+        e.preventDefault();
+        submitInterBranchDecision(false);
     });
 
     // Select all checkbox support
     $(document).on('change', '#selectAll', function() {
-        $('.approval-checkbox').prop('checked', $(this).prop('checked'));
+        $('.approval-checkbox:not(:disabled)').prop('checked', $(this).prop('checked'));
     });
 });
 
@@ -113,11 +128,12 @@ function renderTable(data) {
     }
 
     data.forEach(function(item, index) {
-        const isApproved = item.status && item.status.toUpperCase() === "APPROVED";
+        const statusUpper = (item.status || 'PENDING').toUpperCase();
+        const isFinalized = statusUpper === "APPROVED" || statusUpper === "REJECTED";
         const row = `
             <tr style="font-family: 'Poppins', sans-serif;">
                 <td>
-                    <input type="checkbox" class="approval-checkbox" data-id="${item.id}" ${isApproved ? 'checked disabled' : ''} />
+                    <input type="checkbox" class="approval-checkbox" data-id="${item.id}" ${isFinalized ? 'checked disabled' : ''} />
                 </td>
                 <td>${index + 1}</td>
                 <td>${(item.accountCode || '-').toUpperCase()}</td>
@@ -139,26 +155,23 @@ function filterInterBranchData() {
     const fromDateVal = $('#fromDate').val();
     const toDateVal = $('#toDate').val();
 
-    const fromDate = fromDateVal ? new Date(fromDateVal) : null;
-    const toDate = toDateVal ? new Date(toDateVal) : null;
+    const normalizeDate = function(str) {
+        if (!str) return null;
+        const s = String(str).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+        const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        return null;
+    };
 
     const filtered = allInterBranchData.filter(function(item) {
         const branch = (item.branchName || '').trim().toUpperCase();
-        const txnDate = item.transactionDate ? new Date(item.transactionDate) : null;
+        const itemDate = normalizeDate(item.transactionDate);
 
         const matchesBranch = selectedBranch ? branch === selectedBranch : true;
-
-        let matchesFrom = true;
-        let matchesTo = true;
-
-        if (fromDate && txnDate) {
-            matchesFrom = txnDate.getTime() >= fromDate.getTime();
-        }
-        if (toDate && txnDate) {
-            const nextDay = new Date(toDate);
-            nextDay.setDate(nextDay.getDate() + 1);
-            matchesTo = txnDate.getTime() < nextDay.getTime();
-        }
+        if (!itemDate && (fromDateVal || toDateVal)) return false;
+        const matchesFrom = (fromDateVal && itemDate) ? itemDate >= fromDateVal : true;
+        const matchesTo = (toDateVal && itemDate) ? itemDate <= toDateVal : true;
 
         return matchesBranch && matchesFrom && matchesTo;
     });

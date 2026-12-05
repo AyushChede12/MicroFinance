@@ -52,8 +52,10 @@
 
 <div class="row">
 	<div class="col-12 text-center mt-3">
-		<button id="saveBtn" class="btnStyle"
+		<button type="button" id="saveBtn" class="btnStyle"
 			style="background-color: #FFA500;">FIND</button>
+		<button type="button" id="resetBtn" class="btnStyle"
+			style="background-color: #6c757d;">RESET</button>
 	</div>
 </div>
 </form>
@@ -67,13 +69,14 @@
 					<table class="table table-borderless datatable overflow-scroll">
 						<thead class="table-light">
 							<tr style="font-family: 'Poppins', sans-serif;">
-								<th scope="col"></th>
+								<th scope="col"><input type="checkbox" id="selectAll" /></th>
 								<th scope="col">SR NO.</th>
 								<th scope="col">CUSTOMER NAME</th>
 								<th scope="col">BRANCH NAME</th>
 								<th scope="col">START DATE</th>
 								<th scope="col">MEMBER CODE</th>
 								<th scope="col">NUMBER OF SHARE</th>
+								<th scope="col">AMOUNT TRANSFERRED</th>
 								<th scope="col">DATE OF TRANSFER</th>
 								<th scope="col">PAYMENT MODE</th>
 							</tr>

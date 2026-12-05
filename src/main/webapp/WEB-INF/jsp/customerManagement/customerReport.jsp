@@ -528,4 +528,6 @@
 
 
 <script
+	src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script
 	src="${pageContext.request.contextPath}/js/customerManagement/customerReport.js"></script>

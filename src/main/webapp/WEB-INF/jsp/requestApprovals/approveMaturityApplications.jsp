@@ -70,8 +70,9 @@
 				<div class="col-lg-3">
 					<div class="d-flex flex-column formFields mb-4">
 						<label for="">POLICY CODE</label> <input type="text"
-							name="policyCode" id="policyCode" required="required"
+							name="selectedPolicyCode" id="selectedPolicyCode" required="required"
 							placeholder="" disabled />
+						<input type="hidden" id="maturityType" name="maturityType" />
 					</div>
 				</div>
 
@@ -214,12 +215,19 @@
 					</div>
 				</div>
 
-
+				<div class="col-lg-3">
+					<div class="d-flex flex-column formFields mb-4">
+						<label for="">APPROVAL STATUS</label> <input type="text"
+							name="ApproveStatus" id="ApproveStatus" placeholder="" disabled />
+					</div>
+				</div>
 
 				<div class="row">
 					<div class="col-12 text-right mt-3">
-						<button id="approvedBtn" class="btnStyle"
+						<button type="button" id="approvedBtn" class="btnStyle"
 							style="background-color: #FFA500;">APPROVE MATURITY</button>
+						<button type="button" id="rejectBtn" class="btnStyle"
+							style="background-color: #dc3545;">REJECT</button>
 					</div>
 				</div>
 

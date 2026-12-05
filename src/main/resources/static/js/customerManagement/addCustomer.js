@@ -285,7 +285,17 @@ $(document).ready(function () {
 			2
 		);
 
-		if (!isValid) return false;
+		if (!isValid) {
+			const $firstErr = $("small[id^='chk']").filter(function () {
+				return $(this).text().trim().length > 0;
+			}).first();
+			if ($firstErr.length) {
+				$('html, body').animate({
+					scrollTop: Math.max(0, $firstErr.offset().top - 120)
+				}, 300);
+			}
+			return false;
+		}
 
 		// ----------- CUSTOMER DATA OBJECT -----------
 		const firstName = ($('#firstName').val() || '').trim().toUpperCase();

@@ -10,9 +10,18 @@ $(document).ready(function() {
         filterSavingAccountFundTransfer();
     });
 
+    $('#resetBtn').on('click', function(e) {
+        e.preventDefault();
+        $('#branchName').val('');
+        $('#fromDate').val('');
+        $('#toDate').val('');
+        $('#selectAll').prop('checked', false);
+        renderTable(allSavingAccountFundTransfer);
+    });
+
     $('#approvedBtn').on('click', function(e) {
         e.preventDefault();
-        const selectedIds = $('.approval-checkbox:checked').map(function() {
+        const selectedIds = $('.approval-checkbox:checked:not(:disabled)').map(function() {
             return $(this).data('id');
         }).get();
 
@@ -44,7 +53,7 @@ $(document).ready(function() {
     });
 
     $(document).on('change', '#selectAll', function() {
-        $('.approval-checkbox').prop('checked', $(this).prop('checked'));
+        $('.approval-checkbox:not(:disabled)').prop('checked', $(this).prop('checked'));
     });
 });
 
@@ -106,9 +115,10 @@ function renderTable(data) {
     }
 
     data.forEach((item, index) => {
+        const isApproved = item.isApproved === true || item.approved === true;
         const row = `
             <tr style="font-family: 'Poppins', sans-serif;">
-                <td><input type="checkbox" class="approval-checkbox" data-id="${item.id}" ${item.isApproved ? 'checked disabled' : ''} /></td>
+                <td><input type="checkbox" class="approval-checkbox" data-id="${item.id}" ${isApproved ? 'checked disabled' : ''} /></td>
                 <td>${index + 1}</td>
                 <td>${(item.transferDate || '-').toUpperCase()}</td>
                 <td>${(item.debitAccountNumber || '-').toUpperCase()}</td>
@@ -118,10 +128,21 @@ function renderTable(data) {
                 <td>${(item.creditAccountNumber || '-').toUpperCase()}</td>
                 <td>${(item.creditCustomerCode || '-').toUpperCase()}</td>
                 <td>${(item.creditAccountBranch || '-').toUpperCase()}</td>
+                <td>${(item.amount != null ? item.amount : '0.00')}</td>
+                <td>${isApproved ? 'APPROVED' : 'PENDING'}</td>
             </tr>
         `;
         tbody.append(row);
     });
+}
+
+function normalizeTransferDateYmd(str) {
+    if (!str) return null;
+    const s = String(str).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+    const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    return null;
 }
 
 function filterSavingAccountFundTransfer() {
@@ -129,27 +150,14 @@ function filterSavingAccountFundTransfer() {
     const fromDateVal = $('#fromDate').val();
     const toDateVal = $('#toDate').val();
 
-    const fromDate = fromDateVal ? new Date(fromDateVal) : null;
-    const toDate = toDateVal ? new Date(toDateVal) : null;
-
     const filtered = allSavingAccountFundTransfer.filter(item => {
         const branchName = (item.debitAccountBranch || '').trim().toUpperCase();
-        const dateStr = item.transferDate || item.date;
-        const transferDate = dateStr ? new Date(dateStr) : null;
+        const itemDate = normalizeTransferDateYmd(item.transferDate || item.date);
 
         const matchesCode = selectedCode ? branchName === selectedCode : true;
-
-        let matchesFrom = true;
-        let matchesTo = true;
-
-        if (fromDate && transferDate) {
-            matchesFrom = transferDate.getTime() >= fromDate.getTime();
-        }
-        if (toDate && transferDate) {
-            const nextDay = new Date(toDate);
-            nextDay.setDate(nextDay.getDate() + 1);
-            matchesTo = transferDate.getTime() < nextDay.getTime();
-        }
+        if (!itemDate && (fromDateVal || toDateVal)) return false;
+        const matchesFrom = (fromDateVal && itemDate) ? itemDate >= fromDateVal : true;
+        const matchesTo = (toDateVal && itemDate) ? itemDate <= toDateVal : true;
 
         return matchesCode && matchesFrom && matchesTo;
     });

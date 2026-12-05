@@ -49,8 +49,10 @@
 
 		<div class="row">
 			<div class="col-12 text-center mt-3">
-				<button id="findBtn" class="btnStyle"
+				<button type="button" id="findBtn" class="btnStyle"
 					style="background-color: #FFA500;">FIND</button>
+				<button type="button" id="resetBtn" class="btnStyle"
+					style="background-color: #6c757d;">RESET</button>
 			</div>
 		</div>
 	</form>
@@ -88,8 +90,10 @@
 
 	<div class="row">
 		<div class="col-12 text-center mt-3">
-			<button id="approvedBtn" class="btnStyle"
+			<button type="button" id="approvedBtn" class="btnStyle"
 				style="background-color: #FFA500;">APPROVE</button>
+			<button type="button" id="rejectBtn" class="btnStyle"
+				style="background-color: #dc3545;">REJECT</button>
 		</div>
 	</div>
 </div>

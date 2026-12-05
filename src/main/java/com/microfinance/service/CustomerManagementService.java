@@ -52,8 +52,48 @@ public class CustomerManagementService {
 	@Autowired
 	private com.microfinance.repository.SavingAccountActivityRepo savingAccountActivityRepo;
 
+	@Autowired(required = false)
+	private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
 	@Value("${upload.directory}")
 	private String uploadDirectory;
+
+	@javax.annotation.PostConstruct
+	public void ensureAddCustomerSchema() {
+		if (jdbcTemplate == null) {
+			return;
+		}
+		try {
+			List<java.util.Map<String, Object>> cols = jdbcTemplate.queryForList(
+					"SHOW COLUMNS FROM add_customer WHERE Field IN ('id','account_number','nominee_name','customer_balance','customer_age','contact_no')");
+			List<String> alterClauses = new ArrayList<>();
+			for (java.util.Map<String, Object> col : cols) {
+				String field = col.get("Field") != null ? col.get("Field").toString().toLowerCase() : "";
+				String type = col.get("Type") != null ? col.get("Type").toString().toLowerCase() : "";
+				String extra = col.get("Extra") != null ? col.get("Extra").toString().toLowerCase() : "";
+				String key = col.get("Key") != null ? col.get("Key").toString().toUpperCase() : "";
+				if ("id".equals(field) && (!extra.contains("auto_increment") || !"PRI".equals(key))) {
+					alterClauses.add("MODIFY COLUMN id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY");
+				} else if ("account_number".equals(field) && !type.contains("varchar")) {
+					alterClauses.add("MODIFY COLUMN account_number VARCHAR(50) NULL");
+				} else if ("nominee_name".equals(field) && !type.contains("varchar") && !type.contains("text")) {
+					alterClauses.add("MODIFY COLUMN nominee_name VARCHAR(100) NULL");
+				} else if ("customer_balance".equals(field) && !type.contains("double") && !type.contains("decimal")) {
+					alterClauses.add("MODIFY COLUMN customer_balance DOUBLE NULL DEFAULT 0.0");
+				} else if ("customer_age".equals(field) && !type.contains("varchar")) {
+					alterClauses.add("MODIFY COLUMN customer_age VARCHAR(10) NULL");
+				} else if ("contact_no".equals(field) && !type.contains("varchar")) {
+					alterClauses.add("MODIFY COLUMN contact_no VARCHAR(20) NULL");
+				}
+			}
+			if (!alterClauses.isEmpty()) {
+				jdbcTemplate.execute("ALTER TABLE add_customer " + String.join(", ", alterClauses));
+				System.out.println("Repaired add_customer schema columns: " + alterClauses);
+			}
+		} catch (Exception ex) {
+			System.err.println("Note: could not verify add_customer schema: " + ex.getMessage());
+		}
+	}
 
 	public synchronized String generateNextMemberCode() {
 		long maxId = customerRepo.getMaxId();

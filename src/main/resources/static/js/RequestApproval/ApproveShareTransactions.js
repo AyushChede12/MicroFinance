@@ -10,10 +10,19 @@ $(document).ready(function() {
         filterTransferShareData();
     });
 
+    $('#resetBtn').on('click', function(e) {
+        e.preventDefault();
+        $('#branchName').val('');
+        $('#fromDate').val('');
+        $('#toDate').val('');
+        $('#selectAll').prop('checked', false);
+        renderTable(allTransferShareData);
+    });
+
     $('#approvedBtn').on('click', function(e) {
         e.preventDefault();
         const selectedIds = [];
-        $('.approval-checkbox:checked').each(function() {
+        $('.approval-checkbox:checked:not(:disabled)').each(function() {
             const id = $(this).data('id');
             if (id) {
                 selectedIds.push(id);
@@ -48,7 +57,7 @@ $(document).ready(function() {
     });
 
     $(document).on('change', '#selectAll', function() {
-        $('.approval-checkbox').prop('checked', $(this).prop('checked'));
+        $('.approval-checkbox:not(:disabled)').prop('checked', $(this).prop('checked'));
     });
 });
 
@@ -110,7 +119,7 @@ function renderTable(data) {
     }
 
     data.forEach(function(item, index) {
-        const isApproved = item.isApproved;
+        const isApproved = item.isApproved === true || item.approved === true;
         const row = `
             <tr style="font-family: 'Poppins', sans-serif;">
                 <td>
@@ -120,8 +129,9 @@ function renderTable(data) {
                 <td>${(item.customerName || '-').toUpperCase()}</td>
                 <td>${(item.branch || item.branchName || '-').toUpperCase()}</td>
                 <td>${(item.startDate || '-').toUpperCase()}</td>
-                <td>${(item.shareIssuedBy || item.memberCode || '-').toUpperCase()}</td>
+                <td>${(item.findByCode || item.shareIssuedBy || item.memberCode || '-').toUpperCase()}</td>
                 <td>${(item.noOfShare != null ? item.noOfShare : '-')}</td>
+                <td>${(item.amountTransferred != null ? item.amountTransferred : '-')}</td>
                 <td>${(item.dateOfTransfer || '-').toUpperCase()}</td>
                 <td>${(item.modeOfPayment || '-').toUpperCase()}</td>
             </tr>
@@ -130,32 +140,28 @@ function renderTable(data) {
     });
 }
 
+function normalizeDateYmd(str) {
+    if (!str) return null;
+    const s = String(str).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+    const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    return null;
+}
+
 function filterTransferShareData() {
     const selectedBranch = ($('#branchName').val() || '').trim().toUpperCase();
     const fromDateVal = $('#fromDate').val();
     const toDateVal = $('#toDate').val();
 
-    const fromDate = fromDateVal ? new Date(fromDateVal) : null;
-    const toDate = toDateVal ? new Date(toDateVal) : null;
-
     const filtered = allTransferShareData.filter(function(item) {
         const itemBranch = (item.branch || item.branchName || '').trim().toUpperCase();
-        const dateStr = item.dateOfTransfer || item.startDate;
-        const transferDate = dateStr ? new Date(dateStr) : null;
+        const itemDate = normalizeDateYmd(item.dateOfTransfer || item.startDate);
 
         const matchesBranch = selectedBranch ? itemBranch === selectedBranch : true;
-
-        let matchesFrom = true;
-        let matchesTo = true;
-
-        if (fromDate && transferDate) {
-            matchesFrom = transferDate.getTime() >= fromDate.getTime();
-        }
-        if (toDate && transferDate) {
-            const nextDay = new Date(toDate);
-            nextDay.setDate(nextDay.getDate() + 1);
-            matchesTo = transferDate.getTime() < nextDay.getTime();
-        }
+        if (!itemDate && (fromDateVal || toDateVal)) return false;
+        const matchesFrom = (fromDateVal && itemDate) ? itemDate >= fromDateVal : true;
+        const matchesTo = (toDateVal && itemDate) ? itemDate <= toDateVal : true;
 
         return matchesBranch && matchesFrom && matchesTo;
     });

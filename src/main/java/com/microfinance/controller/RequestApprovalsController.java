@@ -78,11 +78,11 @@ public class RequestApprovalsController {
 	@GetMapping("/unapproved")
 	public ResponseEntity<ApiResponse<List<addCustomer>>> getAllUnapprovedCustomers() {
 		List<addCustomer> list = requestApprovalsService.getUnapprovedCustomers();
-		if (!list.isEmpty()) {
+		if (list != null && !list.isEmpty()) {
 			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "UNAPPROVED CUSTOMERS FETCHED", list));
 		} else {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "NO UNAPPROVED CUSTOMERS FOUND"));
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "NO UNAPPROVED CUSTOMERS FOUND",
+					java.util.Collections.emptyList()));
 		}
 	}
 
@@ -120,11 +120,11 @@ public class RequestApprovalsController {
 	public ResponseEntity<ApiResponse<List<AddnewinvestmentPM>>> getAllUnapprovedAddNewInvestment() {
 		List<AddnewinvestmentPM> list = requestApprovalsService.getAllUnapprovedAddNewInvestment();
 
-		if (!list.isEmpty()) {
+		if (list != null && !list.isEmpty()) {
 			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "UNAPPROVED INVESTMENTS FETCHED", list));
 		} else {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "NO UNAPPROVED INVESTMENTS FOUND"));
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "NO UNAPPROVED INVESTMENTS FOUND",
+					java.util.Collections.emptyList()));
 		}
 	}
 
@@ -156,11 +156,11 @@ public class RequestApprovalsController {
 	public ResponseEntity<ApiResponse<List<PolicyRenewal>>> getAllUnapprovedPolicyRenewalData() {
 		List<PolicyRenewal> list = requestApprovalsService.getAllUnapprovedPolicyRenewalData();
 
-		if (!list.isEmpty()) {
+		if (list != null && !list.isEmpty()) {
 			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "UNAPPROVED INVESTMENTS FETCHED", list));
 		} else {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "NO UNAPPROVED INVESTMENTS FOUND"));
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "NO UNAPPROVED INVESTMENTS FOUND",
+					java.util.Collections.emptyList()));
 		}
 	}
 
@@ -192,11 +192,11 @@ public class RequestApprovalsController {
 	public ResponseEntity<ApiResponse<List<FlexibleRenewal>>> getUnapprovedFlexibleRenewalData() {
 		List<FlexibleRenewal> list = requestApprovalsService.getUnapprovedFlexibleRenewalData();
 
-		if (!list.isEmpty()) {
+		if (list != null && !list.isEmpty()) {
 			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "UNAPPROVED INVESTMENTS FETCHED", list));
 		} else {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "NO UNAPPROVED INVESTMENTS FOUND"));
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "NO UNAPPROVED INVESTMENTS FOUND",
+					java.util.Collections.emptyList()));
 		}
 	}
 
@@ -229,11 +229,11 @@ public class RequestApprovalsController {
 	public ResponseEntity<ApiResponse<List<DailyPremiumRenewalPM>>> getUnapprovedDailyPremiumRenewalPMData() {
 		List<DailyPremiumRenewalPM> list = requestApprovalsService.getUnapprovedDailyPremiumRenewalPMData();
 
-		if (!list.isEmpty()) {
+		if (list != null && !list.isEmpty()) {
 			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "UNAPPROVED INVESTMENTS FETCHED", list));
 		} else {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "NO UNAPPROVED INVESTMENTS FOUND"));
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "NO UNAPPROVED INVESTMENTS FOUND",
+					java.util.Collections.emptyList()));
 		}
 	}
 
@@ -267,11 +267,11 @@ public class RequestApprovalsController {
 	public ResponseEntity<ApiResponse<List<savingAccountFundTransfer>>> getUnapprovedsavingAccountFundTransferData() {
 		List<savingAccountFundTransfer> list = requestApprovalsService.getUnapprovedsavingAccountFundTransferData();
 
-		if (!list.isEmpty()) {
+		if (list != null && !list.isEmpty()) {
 			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "UNAPPROVED INVESTMENTS FETCHED", list));
 		} else {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "NO UNAPPROVED INVESTMENTS FOUND"));
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "NO UNAPPROVED TRANSFERS FOUND",
+					java.util.Collections.emptyList()));
 		}
 	}
 
@@ -343,9 +343,46 @@ public class RequestApprovalsController {
 			return ResponseEntity
 					.ok(ApiResponse.success(HttpStatus.OK, "POLICY CODES FETCHED SUCCESSFULLY", policyCodes));
 		} else {
-			return ResponseEntity.status(HttpStatus.NO_CONTENT)
-					.body(ApiResponse.error(HttpStatus.NO_CONTENT, "NO POLICY CODES FOUND"));
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "NO POLICY CODES FOUND",
+					java.util.Collections.emptyList()));
 		}
+	}
+
+	@GetMapping("/getAllMaturityRequests")
+	public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAllMaturityRequests() {
+		List<Map<String, Object>> list = requestApprovalsService.getAllMaturityRequests();
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "MATURITY REQUESTS FETCHED SUCCESSFULLY", list));
+	}
+
+	@GetMapping("/getMaturityRequestDetails")
+	public ResponseEntity<ApiResponse<Map<String, Object>>> getMaturityRequestDetails(
+			@RequestParam String policyCode,
+			@RequestParam(required = false) String maturityType) {
+		Map<String, Object> data = requestApprovalsService.getMaturityRequestDetails(policyCode, maturityType);
+		if (data != null) {
+			return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "DETAILS FOUND", data));
+		}
+		return ResponseEntity.status(HttpStatus.NOT_FOUND)
+				.body(ApiResponse.error(HttpStatus.NOT_FOUND, "NO DATA FOUND FOR POLICY CODE"));
+	}
+
+	@PostMapping("/approveMaturityRequest")
+	public ResponseEntity<ApiResponse<Map<String, Object>>> approveMaturityRequest(
+			@RequestParam("id") Long id,
+			@RequestParam("approveStatus") boolean approveStatus,
+			@RequestParam(value = "maturityType", required = false) String maturityType,
+			@RequestParam(value = "deduction", required = false) String deduction,
+			@RequestParam(value = "netPayable", required = false) String netPayable,
+			@RequestParam(value = "approveBranch", required = false) String approveBranch,
+			@RequestParam(value = "approveDate", required = false) String approveDate,
+			@RequestParam(value = "approveComments", required = false) String approveComments) {
+		Optional<Map<String, Object>> opt = requestApprovalsService.approveMaturityRequest(
+				id, approveStatus, maturityType, deduction, netPayable, approveBranch, approveDate, approveComments);
+		if (!opt.isPresent()) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "MATURITY RECORD WITH ID " + id + " NOT FOUND."));
+		}
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "MATURITY APPROVAL UPDATED SUCCESSFULLY", opt.get()));
 	}
 
 	// anjali on (26/7/25)
@@ -455,14 +492,22 @@ public class RequestApprovalsController {
 		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "MANUAL PAYMENT ENTRIES FETCHED SUCCESSFULLY", list));
 	}
 
+	@GetMapping("/getAllManualPaymentEntries")
+	public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAllManualPaymentEntries() {
+		List<Map<String, Object>> list = requestApprovalsService.getAllManualPaymentEntries();
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "ALL MANUAL PAYMENT ENTRIES FETCHED SUCCESSFULLY", list));
+	}
+
 	@PostMapping("/approveManualPaymentEntry")
-	public ResponseEntity<ApiResponse<IncomingReceiptEntry>> approveManualPaymentEntry(
-			@RequestParam("id") Long id, @RequestParam("isApproved") boolean isApproved) {
-		Optional<IncomingReceiptEntry> opt = requestApprovalsService.approveManualPaymentEntry(id, isApproved);
+	public ResponseEntity<ApiResponse<Map<String, Object>>> approveManualPaymentEntry(
+			@RequestParam("id") Long id,
+			@RequestParam("isApproved") boolean isApproved,
+			@RequestParam(value = "entryType", required = false) String entryType) {
+		Optional<Map<String, Object>> opt = requestApprovalsService.approveManualPaymentEntryByType(id, isApproved, entryType);
 		if (!opt.isPresent()) {
 			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "RECEIPT ENTRY NOT FOUND"));
+					.body(ApiResponse.error(HttpStatus.NOT_FOUND, "MANUAL PAYMENT ENTRY NOT FOUND"));
 		}
-		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "RECEIPT ENTRY APPROVAL UPDATED SUCCESSFULLY", opt.get()));
+		return ResponseEntity.ok(ApiResponse.success(HttpStatus.OK, "MANUAL PAYMENT ENTRY APPROVAL UPDATED SUCCESSFULLY", opt.get()));
 	}
 }

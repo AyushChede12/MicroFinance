@@ -52,8 +52,10 @@
 
 <div class="row">
 	<div class="col-12 text-center mt-3">
-		<button id="saveBtn" class="btnStyle"
+		<button type="button" id="saveBtn" class="btnStyle"
 			style="background-color: #FFA500;">FIND</button>
+		<button type="button" id="resetBtn" class="btnStyle"
+			style="background-color: #6c757d;">RESET</button>
 	</div>
 </div>
 </form>
@@ -65,25 +67,26 @@
 			<div class="card-body table-responsive">
 				<h5 class="card-title">SEARCH RESULT</h5>
 
-				<table class="table table-borderless datatable style=" white-space:nowrap;">
-					<thead class="table-light">
-						<tr style="font-family: 'Poppins', sans-serif;">
-							<th scope="col"></th>
-							<th scope="col" style="white-space: nowrap;">SR.NO</th>
-							<th scope="col" style="white-space: nowrap;">POLICY CODE</th>
-							<th scope="col" style="white-space: nowrap;">POLICY DATE</th>
-							<th scope="col" style="white-space: nowrap;">CUSTOMER NAME</th>
-							<th scope="col" style="white-space: nowrap;">CONTACT NO.</th>
-							<th scope="col" style="white-space: nowrap;">BRANCH NAME</th>
-							<th scope="col" style="white-space: nowrap;">SUGGESTES NOMINEE</th>
-							<th scope="col" style="white-space: nowrap;">SCHEME TYPE</th>
-							<th scope="col" style="white-space: nowrap;">SCHEME TERM</th>
-
-						</tr>
-					</thead>
-					<tbody>
-					</tbody>
-				</table>
+				<div style="overflow-x: auto; white-space: nowrap;">
+					<table class="table table-borderless datatable">
+						<thead class="table-light">
+							<tr style="font-family: 'Poppins', sans-serif;">
+								<th scope="col"><input type="checkbox" id="selectAll" /></th>
+								<th scope="col" style="white-space: nowrap;">SR.NO</th>
+								<th scope="col" style="white-space: nowrap;">POLICY CODE</th>
+								<th scope="col" style="white-space: nowrap;">POLICY DATE</th>
+								<th scope="col" style="white-space: nowrap;">CUSTOMER NAME</th>
+								<th scope="col" style="white-space: nowrap;">CONTACT NO.</th>
+								<th scope="col" style="white-space: nowrap;">BRANCH NAME</th>
+								<th scope="col" style="white-space: nowrap;">SUGGESTED NOMINEE</th>
+								<th scope="col" style="white-space: nowrap;">SCHEME TYPE</th>
+								<th scope="col" style="white-space: nowrap;">SCHEME TERM</th>
+							</tr>
+						</thead>
+						<tbody>
+						</tbody>
+					</table>
+				</div>
 			</div>
 		</div>
 	</div>

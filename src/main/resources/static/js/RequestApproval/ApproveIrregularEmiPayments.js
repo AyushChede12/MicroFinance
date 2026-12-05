@@ -11,19 +11,24 @@ $(document).ready(function() {
         filterIrregularEmiData();
     });
 
-    $('#approvedBtn').on('click', function(e) {
+    $('#resetBtn').on('click', function(e) {
         e.preventDefault();
+        $('#branchName').val('');
+        $('#fromDate').val('');
+        $('#toDate').val('');
+        $('#selectAll').prop('checked', false);
+        renderTable(allIrregularEmiData);
+    });
 
+    function submitIrregularEmiDecision(isApproved) {
         const selectedIds = [];
-        $('.approval-checkbox:checked').each(function() {
+        $('.approval-checkbox:checked:not(:disabled)').each(function() {
             const id = $(this).data('id');
-            if (id) {
-                selectedIds.push(id);
-            }
+            if (id) selectedIds.push(id);
         });
 
         if (selectedIds.length === 0) {
-            alert("PLEASE SELECT AT LEAST ONE EMI PAYMENT TO APPROVE.");
+            alert("PLEASE SELECT AT LEAST ONE EMI PAYMENT.");
             return;
         }
 
@@ -33,24 +38,34 @@ $(document).ready(function() {
                 type: "POST",
                 data: {
                     id: id,
-                    isApproved: true
+                    isApproved: isApproved
                 }
             });
         });
 
         $.when.apply($, requests)
             .done(function() {
-                alert("IRREGULAR EMI PAYMENTS APPROVED SUCCESSFULLY!");
+                alert(isApproved ? "IRREGULAR EMI PAYMENTS APPROVED SUCCESSFULLY!" : "IRREGULAR EMI PAYMENTS REJECTED SUCCESSFULLY!");
                 location.reload();
             })
             .fail(function(xhr) {
-                console.error("ERROR APPROVING EMI PAYMENTS:", xhr);
-                alert("FAILED TO APPROVE SELECTED EMI PAYMENTS.");
+                console.error("ERROR UPDATING EMI PAYMENTS:", xhr);
+                alert("FAILED TO UPDATE SELECTED EMI PAYMENTS.");
             });
+    }
+
+    $('#approvedBtn').on('click', function(e) {
+        e.preventDefault();
+        submitIrregularEmiDecision(true);
+    });
+
+    $('#rejectBtn').on('click', function(e) {
+        e.preventDefault();
+        submitIrregularEmiDecision(false);
     });
 
     $(document).on('change', '#selectAll', function() {
-        $('.approval-checkbox').prop('checked', $(this).prop('checked'));
+        $('.approval-checkbox:not(:disabled)').prop('checked', $(this).prop('checked'));
     });
 });
 
@@ -112,11 +127,12 @@ function renderTable(data) {
     }
 
     data.forEach(function(item, index) {
-        const isApproved = item.paymentStatus && item.paymentStatus.toUpperCase() === "APPROVED";
+        const statusUpper = (item.paymentStatus || 'PENDING').toUpperCase();
+        const isFinalized = statusUpper === "APPROVED" || statusUpper === "REJECTED";
         const row = `
             <tr style="font-family: 'Poppins', sans-serif;">
                 <td>
-                    <input type="checkbox" class="approval-checkbox" data-id="${item.id}" ${isApproved ? 'checked disabled' : ''} />
+                    <input type="checkbox" class="approval-checkbox" data-id="${item.id}" ${isFinalized ? 'checked disabled' : ''} />
                 </td>
                 <td>${index + 1}</td>
                 <td>${(item.loanId || '-').toUpperCase()}</td>
@@ -142,27 +158,23 @@ function filterIrregularEmiData() {
     const fromDateVal = $('#fromDate').val();
     const toDateVal = $('#toDate').val();
 
-    const fromDate = fromDateVal ? new Date(fromDateVal) : null;
-    const toDate = toDateVal ? new Date(toDateVal) : null;
+    const normalizeDate = function(str) {
+        if (!str) return null;
+        const s = String(str).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+        const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        return null;
+    };
 
     const filtered = allIrregularEmiData.filter(function(item) {
         const branch = (item.branchName || '').trim().toUpperCase();
-        const dateStr = item.paymentDate || item.loanDate;
-        const itemDate = dateStr ? new Date(dateStr) : null;
+        const itemDate = normalizeDate(item.paymentDate || item.loanDate);
 
         const matchesBranch = selectedBranch ? branch === selectedBranch : true;
-
-        let matchesFrom = true;
-        let matchesTo = true;
-
-        if (fromDate && itemDate) {
-            matchesFrom = itemDate.getTime() >= fromDate.getTime();
-        }
-        if (toDate && itemDate) {
-            const nextDay = new Date(toDate);
-            nextDay.setDate(nextDay.getDate() + 1);
-            matchesTo = itemDate.getTime() < nextDay.getTime();
-        }
+        if (!itemDate && (fromDateVal || toDateVal)) return false;
+        const matchesFrom = (fromDateVal && itemDate) ? itemDate >= fromDateVal : true;
+        const matchesTo = (toDateVal && itemDate) ? itemDate <= toDateVal : true;
 
         return matchesBranch && matchesFrom && matchesTo;
     });

@@ -15,11 +15,28 @@ $(document).ready(function() {
 		filterKYCData();
 	});
 
+	// RESET BUTTON
+	$('#resetBtn').on('click', function(e) {
+		e.preventDefault();
+		$('#branchName').val('');
+		$('#accountNumber').val('');
+		const today = new Date().toISOString().split('T')[0];
+		$('#fromDate').val(today);
+		$('#toDate').val(today);
+		$('#selectAll').prop('checked', false);
+		renderTable(allKYCData);
+	});
+
+	// SELECT ALL
+	$(document).on('change', '#selectAll', function() {
+		$('.approval-checkbox:not(:disabled)').prop('checked', $(this).prop('checked'));
+	});
+
 	// APPROVE BUTTON
 	$('#approvedBtn').on('click', function(e) {
 		e.preventDefault();
 
-		const selectedCheckboxes = $('.approval-checkbox:checked');
+		const selectedCheckboxes = $('.approval-checkbox:checked:not(:disabled)');
 
 		if (selectedCheckboxes.length === 0) {
 			alert("PLEASE SELECT AT LEAST ONE CUSTOMER TO APPROVE.");
@@ -37,7 +54,7 @@ $(document).ready(function() {
 					type: "POST",
 					data: {
 						id: id,
-						isApproved: 1
+						isApproved: true
 					}
 				})
 			);
@@ -142,7 +159,7 @@ function loadBranchDropdown() {
 
 			} else {
 				console.error("BRANCH DATA NOT FOUND:", response);
-				alert("ERROR: " + (RESPONSE.MESSAGE || "BRANCH DATA NOT FOUND."));
+				alert("ERROR: " + ((response && response.message) || "BRANCH DATA NOT FOUND."));
 			}
 		},
 
@@ -199,6 +216,7 @@ function renderTable(data) {
 		const contactNo = safeText(item.contactNo);
 		const emailId = safeText(item.emailId);
 
+		const approvedFlag = item.isApproved === true || item.approved === true;
 		const row = `
             <tr style="font-family:'Poppins',sans-serif;">
 
@@ -206,7 +224,7 @@ function renderTable(data) {
                     <input type="checkbox"
                         class="approval-checkbox"
                         data-id="${safeText(item.id)}"
-                        ${item.isApproved === true ? "checked" : ""} />
+                        ${approvedFlag ? "checked disabled" : ""} />
                 </td>
 
                 <td>${index + 1}</td>
@@ -243,21 +261,26 @@ function renderTable(data) {
 
 function filterKYCData() {
 
-	const selectedCode = $('#branchName').val();
-	const selectedAccountNumber = $('#accountNumber').val().trim().toLowerCase();
+	const selectedCode = ($('#branchName').val() || '').trim().toUpperCase();
+	const selectedAccountNumber = ($('#accountNumber').val() || '').trim().toLowerCase();
 
 	const fromDateVal = $('#fromDate').val();
 	const toDateVal = $('#toDate').val();
 
-	const fromDate = fromDateVal ? new Date(fromDateVal) : null;
-	const toDate = toDateVal ? new Date(toDateVal) : null;
+	const normalizeDate = function(str) {
+		if (!str) return null;
+		const s = String(str).trim();
+		if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+		const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})/);
+		if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+		return null;
+	};
 
 	const filtered = allKYCData.filter(function(item) {
 
-		const branchName = item.branchName || "";
+		const branchName = (item.branchName || '').trim().toUpperCase();
 		const accountNumber = String(item.accountNumber || "").trim().toLowerCase();
-		const dateStr = item.signupDate || item.dob;
-		const dob = dateStr ? new Date(dateStr) : null;
+		const itemDate = normalizeDate(item.signupDate || item.dob);
 
 		// BRANCH FILTER
 		const matchesBranch = selectedCode
@@ -270,21 +293,12 @@ function filterKYCData() {
 			: true;
 
 		// DATE FILTER
-		if (!dob && (fromDate || toDate)) {
+		if (!itemDate && (fromDateVal || toDateVal)) {
 			return false;
 		}
 
-		const matchesFrom = fromDate
-			? dob >= fromDate
-			: true;
-
-		const matchesTo = toDate
-			? dob < new Date(
-				toDate.getFullYear(),
-				toDate.getMonth(),
-				toDate.getDate() + 1
-			)
-			: true;
+		const matchesFrom = (fromDateVal && itemDate) ? itemDate >= fromDateVal : true;
+		const matchesTo = (toDateVal && itemDate) ? itemDate <= toDateVal : true;
 
 		return matchesBranch &&
 			matchesAccountNumber &&

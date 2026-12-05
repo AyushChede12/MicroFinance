@@ -51,8 +51,10 @@
 
 <div class="row">
 	<div class="col-12 text-center mt-3">
-		<button id="findfinanceConsultantBtn" class="btnStyle"
+		<button type="button" id="findfinanceConsultantBtn" class="btnStyle"
 			style="background-color: #FFA500;">FIND</button>
+		<button type="button" id="resetBtn" class="btnStyle"
+			style="background-color: #6c757d;">RESET</button>
 	</div>
 </div>
 </form>
@@ -68,7 +70,7 @@
 					<table class="table table-borderless datatable">
 						<thead class="table-light">
 							<tr style="font-family: 'Poppins', sans-serif;">
-								<th></th>
+								<th><input type="checkbox" id="selectAll" /></th>
 								<th scope="col">SR NO.</th>
 								<th scope="col">FINANCIAL NAME</th>
 								<th scope="col">FINANCIAL CODE</th>
@@ -100,49 +102,3 @@
 <!-- <script src="js/chartScript.js"></script> -->
 <script src="./js/adminscript.js"></script>
 <script src="./js/RequestApproval/ApproveFinanceOnboarding.js"></script>
-<script>
-	$(document).ready(function() {
-		searchInTheFinanceOnboarding();
-		branchNameDropdown();
-
-		// Button click filter
-		$('#findfinanceConsultantBtn').on('click', function(e) {
-			e.preventDefault(); // Prevent form submission
-			filterBranchNameData();
-		});
-
-		// Button click Approve
-		$('#approveFinanceConsultantBtn').on('click', function(e) {
-			e.preventDefault();
-			const selectedIds = [];
-			$('.member-checkbox:checked').each(function() {
-				const id = $(this).val();
-				if (id) selectedIds.push(id);
-			});
-
-			if (selectedIds.length === 0) {
-				alert("PLEASE SELECT AT LEAST ONE RECORD TO APPROVE.");
-				return;
-			}
-
-			const requests = selectedIds.map(function(id) {
-				return $.ajax({
-					url: "api/financialconsultant/approvedFinancialConsultantData",
-					type: "POST",
-					data: { id: id, isApproved: true }
-				});
-			});
-
-			$.when.apply($, requests)
-				.done(function() {
-					alert("FINANCIAL CONSULTANTS APPROVED SUCCESSFULLY!");
-					location.reload();
-				})
-				.fail(function(xhr) {
-					console.error("ERROR APPROVING CONSULTANTS:", xhr);
-					alert("FAILED TO APPROVE SELECTED CONSULTANTS.");
-				});
-		});
-
-	});
-</script>

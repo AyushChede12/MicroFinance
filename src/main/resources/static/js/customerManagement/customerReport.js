@@ -4,6 +4,7 @@
 ========================================================= */
 
 let allCustomers = [];
+let selectedCustomer = null;
 let companyDetails = null;
 
 
@@ -329,6 +330,8 @@ $(document)
 			alert("CUSTOMER NOT FOUND.");
 			return;
 		}
+
+		selectedCustomer = customer;
 
 		const customerName = getCustomerFullName(customer);
 
@@ -880,24 +883,76 @@ $(document)
 
 
 /* =========================================================
-   EXCEL EXPORT — REAL XLSX WORKBOOK
+   EXCEL EXPORT — REAL XLSX WORKBOOK (WITH OFFLINE XLS FALLBACK)
    Complete details + fit-to-one-page print settings.
 ========================================================= */
+
+function escapeExcelHtml(val) {
+	return String(val == null ? "" : val)
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;");
+}
+
+function downloadExcelHtmlFallback(rows, fileName) {
+	let tableRows = "";
+	rows.forEach(function(row, idx) {
+		if (!row || row.length === 0) {
+			tableRows += '<tr><td colspan="2">&nbsp;</td></tr>';
+			return;
+		}
+		const c0 = escapeExcelHtml(row[0] || "");
+		const c1 = row.length > 1 ? escapeExcelHtml(row[1] == null ? "" : row[1]) : "";
+		if (idx <= 2 || idx === 30 || idx === 31 || row.length === 1) {
+			tableRows += '<tr><td colspan="2" style="font-weight:bold;">' + c0 + '</td></tr>';
+		} else {
+			const isHeader = c1 === "DETAILS" || c0 === "PERSONAL INFORMATION" || c0 === "CONTACT INFORMATION" || c0 === "KYC DOCUMENT DETAILS";
+			const bg = isHeader ? ' style="background:#eaf1f7;font-weight:bold;"' : '';
+			tableRows += '<tr><td' + bg + '>' + c0 + '</td><td' + bg + '>' + c1 + '</td></tr>';
+		}
+	});
+
+	const excelHtml = `
+		<html xmlns:o="urn:schemas-microsoft-com:office:office"
+		      xmlns:x="urn:schemas-microsoft-com:office:excel"
+		      xmlns="http://www.w3.org/TR/REC-html40">
+		<head>
+			<meta charset="UTF-8">
+			<style>
+				table { border-collapse: collapse; font-family: Arial, sans-serif; font-size: 10pt; }
+				td { border: 1px solid #cbd5df; padding: 5px 8px; }
+			</style>
+		</head>
+		<body>
+			<table>${tableRows}</table>
+		</body>
+		</html>`;
+
+	const blob = new Blob(["\ufeff", excelHtml], {
+		type: "application/vnd.ms-excel;charset=utf-8"
+	});
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = fileName.replace(/\.xlsx$/i, ".xls");
+	document.body.appendChild(link);
+	link.click();
+	link.remove();
+	setTimeout(function() {
+		URL.revokeObjectURL(url);
+	}, 1500);
+}
 
 $(document)
 	.off("click.customerReportExcel", "#downloadExcel")
 	.on("click.customerReportExcel", "#downloadExcel", function(e) {
 		e.preventDefault();
 
-		if (typeof XLSX === "undefined") {
-			alert("EXCEL LIBRARY NOT LOADED. PLEASE CHECK YOUR INTERNET CONNECTION.");
-			return;
-		}
-
 		const report = getCustomerReportHtml();
 		if (!report) return;
 
-		const customer = allCustomers.find(function(item) {
+		const customer = selectedCustomer || allCustomers.find(function(item) {
 			return item &&
 				reportText(item.memberCode) ===
 				reportText($("#detailCustomerCode").text());
@@ -908,6 +963,7 @@ $(document)
 			return;
 		}
 
+		const approvalFlag = customer.isApproved !== undefined ? customer.isApproved : customer.approved;
 		const rows = [
 			[reportText(companyDetails && companyDetails.companyName)],
 			[reportText(getCompanyAddress(companyDetails))],
@@ -916,87 +972,94 @@ $(document)
 			[],
 			["PERSONAL INFORMATION", "DETAILS"],
 			["CUSTOMER NAME", getCustomerFullName(customer)],
-			["MEMBER CODE", customer.memberCode],
-			["BRANCH NAME", customer.branchName],
-			["DATE OF BIRTH", customer.dob],
-			["AGE", customer.customerAge],
-			["GENDER", customer.customerGender],
-			["MARITAL STATUS", customer.relationshipStatus],
-			["NOMINEE NAME", customer.nomineeName],
-			["REGISTRATION DATE", customer.signupDate],
-			["APPROVAL STATUS", getApprovalStatus(customer.approved)],
+			["MEMBER CODE", reportText(customer.memberCode)],
+			["BRANCH NAME", reportText(customer.branchName)],
+			["DATE OF BIRTH", reportText(customer.dob)],
+			["AGE", reportText(customer.customerAge)],
+			["GENDER", reportText(customer.customerGender)],
+			["MARITAL STATUS", reportText(customer.relationshipStatus)],
+			["NOMINEE NAME", reportText(customer.nomineeName)],
+			["REGISTRATION DATE", reportText(customer.signupDate)],
+			["APPROVAL STATUS", getApprovalStatus(approvalFlag)],
 			[],
 			["CONTACT INFORMATION", "DETAILS"],
-			["MOBILE NUMBER", customer.contactNo],
-			["EMAIL ADDRESS", customer.emailId],
-			["RESIDENTIAL ADDRESS", customer.customerAddress],
-			["STATE", customer.state],
-			["DISTRICT", customer.district],
-			["PIN CODE", customer.pinCode],
+			["MOBILE NUMBER", reportText(customer.contactNo)],
+			["EMAIL ADDRESS", reportText(customer.emailId)],
+			["RESIDENTIAL ADDRESS", reportText(customer.customerAddress)],
+			["STATE", reportText(customer.state)],
+			["DISTRICT", reportText(customer.district)],
+			["PIN CODE", reportText(customer.pinCode)],
 			[],
 			["KYC DOCUMENT DETAILS", "DETAILS"],
-			["AADHAAR NUMBER", customer.aadharNo],
-			["PAN NUMBER", customer.panNo],
-			["VOTER ID", customer.voterNo],
-			["DRIVING LICENCE", customer.drivingLicenceNo],
+			["AADHAAR NUMBER", reportText(customer.aadharNo)],
+			["PAN NUMBER", reportText(customer.panNo)],
+			["VOTER ID", reportText(customer.voterNo)],
+			["DRIVING LICENCE", reportText(customer.drivingLicenceNo)],
 			[],
 			["DECLARATION"],
 			["This report contains customer information available in the system."]
 		];
 
-		const worksheet = XLSX.utils.aoa_to_sheet(rows);
+		const codePart = customer.memberCode ? "_" + String(customer.memberCode).trim().replace(/[^a-zA-Z0-9_-]/g, "") : "";
+		const fileName = "Customer_KYC_Report" + codePart + ".xlsx";
 
-		worksheet["!cols"] = [
-			{ wch: 28 },
-			{ wch: 48 }
-		];
+		if (typeof XLSX !== "undefined") {
+			const worksheet = XLSX.utils.aoa_to_sheet(rows);
 
-		worksheet["!merges"] = [
-			{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
-			{ s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
-			{ s: { r: 2, c: 0 }, e: { r: 2, c: 1 } },
-			{ s: { r: 30, c: 0 }, e: { r: 30, c: 1 } },
-			{ s: { r: 31, c: 0 }, e: { r: 31, c: 1 } }
-		];
+			worksheet["!cols"] = [
+				{ wch: 28 },
+				{ wch: 48 }
+			];
 
-		/*
-		 * Page setup for printing the worksheet on one page.
-		 * The XLSX sheet remains a normal editable worksheet.
-		 */
-		worksheet["!pageSetup"] = {
-			orientation: "landscape",
-			paperSize: 9,
-			fitToWidth: 1,
-			fitToHeight: 1,
-			scale: 85
-		};
+			worksheet["!merges"] = [
+				{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
+				{ s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
+				{ s: { r: 2, c: 0 }, e: { r: 2, c: 1 } },
+				{ s: { r: 31, c: 0 }, e: { r: 31, c: 1 } },
+				{ s: { r: 32, c: 0 }, e: { r: 32, c: 1 } }
+			];
 
-		worksheet["!sheetPr"] = {
-			pageSetUpPr: {
-				fitToPage: true,
-				autoPageBreaks: false
-			}
-		};
+			/*
+			 * Page setup for printing the worksheet on one page.
+			 * The XLSX sheet remains a normal editable worksheet.
+			 */
+			worksheet["!pageSetup"] = {
+				orientation: "landscape",
+				paperSize: 9,
+				fitToWidth: 1,
+				fitToHeight: 1,
+				scale: 85
+			};
 
-		worksheet["!margins"] = {
-			left: 0.2,
-			right: 0.2,
-			top: 0.3,
-			bottom: 0.3,
-			header: 0.1,
-			footer: 0.1
-		};
+			worksheet["!sheetPr"] = {
+				pageSetUpPr: {
+					fitToPage: true,
+					autoPageBreaks: false
+				}
+			};
 
-		const workbook = XLSX.utils.book_new();
+			worksheet["!margins"] = {
+				left: 0.2,
+				right: 0.2,
+				top: 0.3,
+				bottom: 0.3,
+				header: 0.1,
+				footer: 0.1
+			};
 
-		XLSX.utils.book_append_sheet(
-			workbook,
-			worksheet,
-			"CUSTOMER KYC"
-		);
+			const workbook = XLSX.utils.book_new();
 
-		XLSX.writeFile(
-			workbook,
-			"Customer_KYC_Report.xlsx"
-		);
+			XLSX.utils.book_append_sheet(
+				workbook,
+				worksheet,
+				"CUSTOMER KYC"
+			);
+
+			XLSX.writeFile(
+				workbook,
+				fileName
+			);
+		} else {
+			downloadExcelHtmlFallback(rows, fileName);
+		}
 	});

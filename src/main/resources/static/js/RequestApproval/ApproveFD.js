@@ -10,10 +10,19 @@ $(document).ready(function() {
         filterFlexibleRenewalData();
     });
 
+    $('#resetBtn').on('click', function(e) {
+        e.preventDefault();
+        $('#branchName').val('');
+        $('#fromDate').val('');
+        $('#toDate').val('');
+        $('#selectAll').prop('checked', false);
+        renderTable(allFlexibleRenewalData);
+    });
+
     $('#approvedBtn').on('click', function(e) {
         e.preventDefault();
         const selectedIds = [];
-        $('.approval-checkbox:checked').each(function() {
+        $('.approval-checkbox:checked:not(:disabled)').each(function() {
             const id = $(this).data('id');
             if (id) selectedIds.push(id);
         });
@@ -46,7 +55,7 @@ $(document).ready(function() {
     });
 
     $(document).on('change', '#selectAll', function() {
-        $('.approval-checkbox').prop('checked', $(this).prop('checked'));
+        $('.approval-checkbox:not(:disabled)').prop('checked', $(this).prop('checked'));
     });
 });
 
@@ -99,7 +108,7 @@ function renderTable(data) {
     if (!data || data.length === 0) {
         tbody.append(`
             <tr>
-                <td colspan="12" style="text-align:center; font-family: 'Poppins', sans-serif;">
+                <td colspan="11" style="text-align:center; font-family: 'Poppins', sans-serif;">
                     NO DATA FOUND
                 </td>
             </tr>
@@ -108,11 +117,12 @@ function renderTable(data) {
     }
 
     data.forEach((item, index) => {
+        const isApproved = item.isApproved === true || item.approved === true;
         const row = `
             <tr style="font-family: 'Poppins', sans-serif;">
                 <td>
                     <input type="checkbox" class="approval-checkbox"
-                        data-id="${item.id}" ${item.isApproved ? 'checked disabled' : ''} />
+                        data-id="${item.id}" ${isApproved ? 'checked disabled' : ''} />
                 </td>  
                 <td>${index + 1}</td>
                 <td>${(item.policyCode || '-').toUpperCase()}</td>
@@ -135,27 +145,23 @@ function filterFlexibleRenewalData() {
     const fromDateVal = $('#fromDate').val();
     const toDateVal = $('#toDate').val();
 
-    const fromDate = fromDateVal ? new Date(fromDateVal) : null;
-    const toDate = toDateVal ? new Date(toDateVal) : null;
+    const normalizeDate = function(str) {
+        if (!str) return null;
+        const s = String(str).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+        const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        return null;
+    };
 
     const filtered = allFlexibleRenewalData.filter(item => {
         const branchName = (item.branchname || item.branchName || '').trim().toUpperCase();
-        const dateStr = item.renewalDate || item.policyDate;
-        const policyDate = dateStr ? new Date(dateStr) : null;
+        const itemDate = normalizeDate(item.renewalDate || item.policyDate);
 
         const matchesCode = selectedCode ? branchName === selectedCode : true;
-
-        let matchesFrom = true;
-        let matchesTo = true;
-
-        if (fromDate && policyDate) {
-            matchesFrom = policyDate.getTime() >= fromDate.getTime();
-        }
-        if (toDate && policyDate) {
-            const nextDay = new Date(toDate);
-            nextDay.setDate(nextDay.getDate() + 1);
-            matchesTo = policyDate.getTime() < nextDay.getTime();
-        }
+        if (!itemDate && (fromDateVal || toDateVal)) return false;
+        const matchesFrom = (fromDateVal && itemDate) ? itemDate >= fromDateVal : true;
+        const matchesTo = (toDateVal && itemDate) ? itemDate <= toDateVal : true;
 
         return matchesCode && matchesFrom && matchesTo;
     });

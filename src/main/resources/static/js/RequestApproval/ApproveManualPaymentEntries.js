@@ -11,46 +11,65 @@ $(document).ready(function() {
         filterManualPaymentData();
     });
 
-    $('#approvedBtn').on('click', function(e) {
+    $('#resetBtn').on('click', function(e) {
         e.preventDefault();
+        $('#branchName').val('');
+        $('#fromDate').val('');
+        $('#toDate').val('');
+        $('#selectAll').prop('checked', false);
+        renderTable(allManualPaymentData);
+    });
 
-        const selectedIds = [];
-        $('.approval-checkbox:checked').each(function() {
+    function submitManualEntryDecision(isApproved) {
+        const selectedItems = [];
+        $('.approval-checkbox:checked:not(:disabled)').each(function() {
             const id = $(this).data('id');
+            const entryType = $(this).data('entry-type') || 'INCOMING RECEIPT';
             if (id) {
-                selectedIds.push(id);
+                selectedItems.push({ id: id, entryType: entryType });
             }
         });
 
-        if (selectedIds.length === 0) {
-            alert("PLEASE SELECT AT LEAST ONE RECEIPT ENTRY TO APPROVE.");
+        if (selectedItems.length === 0) {
+            alert("PLEASE SELECT AT LEAST ONE MANUAL PAYMENT ENTRY.");
             return;
         }
 
-        const requests = selectedIds.map(function(id) {
+        const requests = selectedItems.map(function(entry) {
             return $.ajax({
                 url: "api/requestapproval/approveManualPaymentEntry",
                 type: "POST",
                 data: {
-                    id: id,
-                    isApproved: true
+                    id: entry.id,
+                    isApproved: isApproved,
+                    entryType: entry.entryType
                 }
             });
         });
 
         $.when.apply($, requests)
             .done(function() {
-                alert("MANUAL PAYMENT ENTRIES APPROVED SUCCESSFULLY!");
+                alert(isApproved ? "MANUAL PAYMENT ENTRIES APPROVED SUCCESSFULLY!" : "MANUAL PAYMENT ENTRIES REJECTED SUCCESSFULLY!");
                 location.reload();
             })
             .fail(function(xhr) {
-                console.error("ERROR APPROVING MANUAL ENTRIES:", xhr);
-                alert("FAILED TO APPROVE SELECTED PAYMENT ENTRIES.");
+                console.error("ERROR UPDATING MANUAL ENTRIES:", xhr);
+                alert("FAILED TO UPDATE SELECTED PAYMENT ENTRIES.");
             });
+    }
+
+    $('#approvedBtn').on('click', function(e) {
+        e.preventDefault();
+        submitManualEntryDecision(true);
+    });
+
+    $('#rejectBtn').on('click', function(e) {
+        e.preventDefault();
+        submitManualEntryDecision(false);
     });
 
     $(document).on('change', '#selectAll', function() {
-        $('.approval-checkbox').prop('checked', $(this).prop('checked'));
+        $('.approval-checkbox:not(:disabled)').prop('checked', $(this).prop('checked'));
     });
 });
 
@@ -78,7 +97,7 @@ function loadBranchDropdown() {
 
 function loadManualPaymentEntries() {
     $.ajax({
-        url: "api/requestapproval/getUnapprovedManualPaymentEntries",
+        url: "api/requestapproval/getAllManualPaymentEntries",
         type: "GET",
         contentType: "application/json",
         success: function(response) {
@@ -103,7 +122,7 @@ function renderTable(data) {
     if (!data || data.length === 0) {
         tbody.append(`
             <tr>
-                <td colspan="12" style="text-align:center; font-family: 'Poppins', sans-serif;">
+                <td colspan="13" style="text-align:center; font-family: 'Poppins', sans-serif;">
                     NO DATA FOUND
                 </td>
             </tr>
@@ -112,13 +131,16 @@ function renderTable(data) {
     }
 
     data.forEach(function(item, index) {
-        const isApproved = item.remarks && item.remarks.toUpperCase().includes("APPROVED");
+        const statusUpper = (item.status || (item.remarks && item.remarks.toUpperCase().includes("APPROVED") ? "APPROVED" : (item.remarks && item.remarks.toUpperCase().includes("REJECTED") ? "REJECTED" : "PENDING"))).toUpperCase();
+        const isFinalized = statusUpper === "APPROVED" || statusUpper === "REJECTED";
+        const entryType = (item.entryType || 'INCOMING RECEIPT').toUpperCase();
         const row = `
             <tr style="font-family: 'Poppins', sans-serif;">
                 <td>
-                    <input type="checkbox" class="approval-checkbox" data-id="${item.id}" ${isApproved ? 'checked disabled' : ''} />
+                    <input type="checkbox" class="approval-checkbox" data-id="${item.id}" data-entry-type="${entryType}" ${isFinalized ? 'checked disabled' : ''} />
                 </td>
                 <td>${index + 1}</td>
+                <td>${entryType}</td>
                 <td>${(item.voucherID || '-').toUpperCase()}</td>
                 <td>${(item.dateOfEntry || '-').toUpperCase()}</td>
                 <td>${(item.branchName || '-').toUpperCase()}</td>
@@ -128,7 +150,7 @@ function renderTable(data) {
                 <td>${(item.transferMode || '-').toUpperCase()}</td>
                 <td>${(item.bankName || '-').toUpperCase()}</td>
                 <td>${(item.chequeNo || item.transactionRef || '-').toUpperCase()}</td>
-                <td>${(item.remarks || 'PENDING').toUpperCase()}</td>
+                <td>${(item.remarks || statusUpper).toUpperCase()}</td>
             </tr>
         `;
         tbody.append(row);
@@ -140,27 +162,23 @@ function filterManualPaymentData() {
     const fromDateVal = $('#fromDate').val();
     const toDateVal = $('#toDate').val();
 
-    const fromDate = fromDateVal ? new Date(fromDateVal) : null;
-    const toDate = toDateVal ? new Date(toDateVal) : null;
+    const normalizeDate = function(str) {
+        if (!str) return null;
+        const s = String(str).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+        const m = s.match(/^(\d{2})[\/-](\d{2})[\/-](\d{4})/);
+        if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+        return null;
+    };
 
     const filtered = allManualPaymentData.filter(function(item) {
         const branch = (item.branchName || '').trim().toUpperCase();
-        const dateStr = item.dateOfEntry;
-        const itemDate = dateStr ? new Date(dateStr) : null;
+        const itemDate = normalizeDate(item.dateOfEntry);
 
         const matchesBranch = selectedBranch ? branch === selectedBranch : true;
-
-        let matchesFrom = true;
-        let matchesTo = true;
-
-        if (fromDate && itemDate) {
-            matchesFrom = itemDate.getTime() >= fromDate.getTime();
-        }
-        if (toDate && itemDate) {
-            const nextDay = new Date(toDate);
-            nextDay.setDate(nextDay.getDate() + 1);
-            matchesTo = itemDate.getTime() < nextDay.getTime();
-        }
+        if (!itemDate && (fromDateVal || toDateVal)) return false;
+        const matchesFrom = (fromDateVal && itemDate) ? itemDate >= fromDateVal : true;
+        const matchesTo = (toDateVal && itemDate) ? itemDate <= toDateVal : true;
 
         return matchesBranch && matchesFrom && matchesTo;
     });

@@ -1075,7 +1075,7 @@ public class LoanManagementService implements org.springframework.beans.factory.
 
 			payment.setPaymentDate(request.getPaymentDate());
 			payment.setPaymentMode(request.getPaymentMode());
-			if (payment.getPaymentMode() == "Cheque") {
+			if ("CHEQUE".equalsIgnoreCase(payment.getPaymentMode())) {
 				payment.setPaymentStatus("PENDING");
 			} else {
 				payment.setPaymentStatus("PAID");
@@ -2174,7 +2174,12 @@ public class LoanManagementService implements org.springframework.beans.factory.
 		payment.setPaymentMode(paymentMode);
 		payment.setPaymentStatus("PAID");
 		payment.setAccountNo(accountNo);
-		payment.setRemarks("INSTALLMENT " + instNo);
+		String reqRemarks = req.get("remarks") != null ? req.get("remarks").toString().trim().toUpperCase() : "";
+		if (reqRemarks.contains("IRREGULAR")) {
+			payment.setRemarks("IRREGULAR INSTALLMENT " + instNo);
+		} else {
+			payment.setRemarks("INSTALLMENT " + instNo);
+		}
 		payment.setNoOfInst(String.valueOf(instNo));
 		payment.setAmountDue(String.format(java.util.Locale.US, "%.2f", newAmountDue));
 		payment.setPenaltyAmount(String.format(java.util.Locale.US, "%.2f", penaltyAmount));

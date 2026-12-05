@@ -73,4 +73,6 @@ public interface AccountTransactionRepo extends JpaRepository<AccountTransaction
 
 	List<AccountTransaction> findByBranchNameOrderByIdAsc(String branchName);
 
+	List<AccountTransaction> findByReferenceNo(String referenceNo);
+
 }

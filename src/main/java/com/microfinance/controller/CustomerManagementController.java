@@ -75,8 +75,13 @@ public class CustomerManagementController {
 
 		} catch (Exception e) {
 			e.printStackTrace(); // Log to console
+			Throwable root = e;
+			while (root.getCause() != null && root.getCause() != root) {
+				root = root.getCause();
+			}
+			String msg = root.getMessage() != null ? root.getMessage() : e.getMessage();
 			return new ResponseEntity<>(
-					ApiResponse.error(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR SAVING CUSTOMER: " + e.getMessage()),
+					ApiResponse.error(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR SAVING CUSTOMER: " + msg),
 					HttpStatus.INTERNAL_SERVER_ERROR);
 		}
 	}
